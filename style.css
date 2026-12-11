@@ -236,7 +236,7 @@ body[data-mode="pro"] #guidedApp { display: none; }
 .status-bar { flex: 0 0 auto; min-height: 32px; border-top: 1px solid var(--line); padding: 6px 16px; color: var(--muted); }
 .status-bar.error, .guided-status.error { color: #ffb4a9; }
 
-.right-panel { display: grid; grid-template-rows: auto auto auto auto minmax(100px, 1fr) minmax(90px, 110px) auto auto; min-height: 0; padding: 12px; gap: 8px; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; scrollbar-color: #3a4558 transparent; }
+.right-panel { display: grid; grid-template-rows: auto auto auto auto auto auto minmax(100px, 1fr) minmax(90px, 110px) auto auto; min-height: 0; padding: 12px; gap: 8px; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; scrollbar-color: #3a4558 transparent; }
 .agent-select { width: 100%; padding: 7px; }
 .chat-help { padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: #121721; font-size: 11px; }
 .chat-help-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -246,6 +246,17 @@ body[data-mode="pro"] #guidedApp { display: none; }
 .chat-help.collapsed .chat-help-body { display: none; }
 .chat-help p { margin: 4px 0 0; color: var(--muted); }
 .review-project-btn { width: 100%; }
+.approval-queue { padding: 9px 10px; border: 1px solid #665934; border-radius: 8px; background: #201c12; font-size: 11px; }
+.approval-queue[hidden] { display: none; }
+.approval-queue-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #e7c77f; }
+.approval-queue-header span { color: #b9a76e; font-size: 10px; }
+.approval-item { margin-top: 8px; padding-top: 8px; border-top: 1px solid #4c432b; }
+.approval-item strong { display: block; color: #f0d994; }
+.approval-item p { margin: 3px 0 7px; color: var(--muted); line-height: 1.4; }
+.approval-actions { display: flex; gap: 6px; }
+.approval-actions button { flex: 1; min-height: 28px; padding: 4px 6px; font-size: 10px; }
+.automation-option { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+.automation-option select { flex: 1; padding: 6px; }
 .prompt-suggestion { width: 100%; margin-top: 6px; padding: 6px 8px; color: #bed0ff; background: #192235; text-align: left; font-size: 11px; }
 .chat-options { display: flex; align-items: center; gap: 6px; color: var(--muted); }
 .chat-options select { flex: 1; padding: 6px; }
@@ -474,7 +485,7 @@ textarea:focus, input:focus, select:focus, .chat-transcript:focus-within {
   .storyboard-panel { padding: 9px; }
   .status-bar { min-height: 32px; padding: 6px 12px; }
   .right-panel {
-    grid-template-rows: auto auto auto auto minmax(80px, 1fr) minmax(90px, auto) auto auto;
+    grid-template-rows: auto auto auto auto auto auto minmax(80px, 1fr) minmax(90px, auto) auto auto;
     padding: 12px;
     gap: 7px;
   }

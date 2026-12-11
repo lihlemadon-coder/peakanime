@@ -130,6 +130,13 @@
         <p>Script Writer syncs named characters, world notes, episodes, and storyboard plans. Reviewer checks the complete project.</p>
         </div>
       </section>
+      <section id="approvalQueue" class="approval-queue" hidden aria-labelledby="approvalQueueTitle">
+        <div class="approval-queue-header">
+          <strong id="approvalQueueTitle">Changes waiting for approval</strong>
+          <span id="approvalQueueCount"></span>
+        </div>
+        <div id="approvalQueueList"></div>
+      </section>
       <button id="reviewProjectBtn" class="primary review-project-btn" type="button" hidden title="Review all project writing and generated storyboard images">🔍 Review again &amp; preview</button>
       <div class="chat-options">
         <label for="providerSelect">AI Provider</label>
@@ -141,6 +148,13 @@
           <option value="aion">Aion Labs</option>
         </select>
         <button id="providerSettingsBtn" type="button">Settings</button>
+      </div>
+      <div class="automation-option">
+        <label for="automationMode">Agent updates</label>
+        <select id="automationMode" aria-label="Agent update mode">
+          <option value="auto">Auto-save connected changes</option>
+          <option value="review">Review changes before saving</option>
+        </select>
       </div>
       <div id="chatTranscript" class="chat-transcript" role="log" aria-live="polite" tabindex="0"></div>
       <textarea id="chatInput" class="chat-input" aria-label="Chat message" placeholder="Tell the agent what you want it to write..."></textarea>

@@ -12,6 +12,7 @@ let saveTimer = null;
 let selectedAgentId = "characterForge";
 const chatMessages = [];
 let chatProjectId = null;
+let automationMode = "auto";
 let chatThinking = false;
 let clanGenerating = false;
 let storyboardGenerating = false;
@@ -385,7 +386,12 @@ function renderChat() {
     bubble.className = "bubble " + message.role;
     bubble.textContent = message.text;
     if (message.role === "assistant") {
-      if (message.savedAssetTitle) {
+      if (message.pendingApproval) {
+        const pending = document.createElement("span");
+        pending.className = "reply-saved pending-reply";
+        pending.textContent = "Waiting for approval before saving connected assets";
+        bubble.appendChild(pending);
+      } else if (message.savedAssetTitle) {
         const saved = document.createElement("span");
         saved.className = "reply-saved";
         saved.textContent = "Saved to " + message.savedAssetTitle;
@@ -426,6 +432,40 @@ function renderContinuityNotice() {
   }
 }
 
+function renderApprovalQueue() {
+  const panel = document.getElementById("approvalQueue");
+  const list = document.getElementById("approvalQueueList");
+  const count = document.getElementById("approvalQueueCount");
+  const project = getActiveProject();
+  if (!panel || !list || !count || !project) return;
+  const pending = Array.isArray(project.pendingChanges) ? project.pendingChanges : [];
+  panel.hidden = automationMode !== "review" || !pending.length;
+  count.textContent = pending.length ? String(pending.length) : "";
+  list.replaceChildren();
+  for (const change of pending) {
+    const item = document.createElement("article");
+    item.className = "approval-item";
+    const title = document.createElement("strong");
+    title.textContent = change.title;
+    const detail = document.createElement("p");
+    detail.textContent = change.agentName + " will add this to " + SECTION_NAMES[change.section] + ".";
+    const actions = document.createElement("div");
+    actions.className = "approval-actions";
+    const approve = document.createElement("button");
+    approve.className = "primary";
+    approve.type = "button";
+    approve.textContent = "Approve";
+    approve.addEventListener("click", () => approvePendingChange(change.id));
+    const reject = document.createElement("button");
+    reject.type = "button";
+    reject.textContent = "Reject";
+    reject.addEventListener("click", () => rejectPendingChange(change.id));
+    actions.append(approve, reject);
+    item.append(title, detail, actions);
+    list.appendChild(item);
+  }
+}
+
 function renderAll() {
   renderProjects();
   renderAssetTree();
@@ -433,6 +473,7 @@ function renderAll() {
   renderAgents();
   renderChat();
   renderContinuityNotice();
+  renderApprovalQueue();
   if (typeof updateImageStudioAccess === "function") updateImageStudioAccess();
   const mapContainer = document.getElementById("mapContainer");
   if (!mapContainer.hidden) renderRelationshipMap(mapContainer);
@@ -471,7 +512,7 @@ function createGeneratedAssetTitle(project, section, agentId, userMessage) {
   return title;
 }
 
-function upsertGeneratedAsset(section, agentId, userMessage, body, projectId) {
+function upsertGeneratedAsset(section, agentId, userMessage, body, projectId, options) {
   const project = state.projects.find(item => item.id === projectId);
   if (!project || state.activeProjectId !== projectId) {
     throw new Error("The active project changed before the agent draft could be saved.");
@@ -479,15 +520,18 @@ function upsertGeneratedAsset(section, agentId, userMessage, body, projectId) {
   const active = getActiveAsset();
   const activeSection = getActiveAssetSection();
   const sourceAssetId = active && String(active.body || "").trim() ? active.id : null;
-  let asset = active && activeSection === section &&
+  let asset = options && options.targetAssetId
+    ? project.assets[section].find(item => item.id === options.targetAssetId) || null
+    : null;
+  if (!asset && !(options && options.forceNew)) asset = active && activeSection === section &&
     (!String(active.body || "").trim() || isPlaceholderAsset(active)) ? active : null;
   if (!asset) {
     asset = {
       id: uid("asset"),
-      title: createGeneratedAssetTitle(project, section, agentId, userMessage),
+      title: options && options.title || createGeneratedAssetTitle(project, section, agentId, userMessage),
       body: "",
       generatedBy: agentId,
-      sourceAssetId,
+      sourceAssetId: options && options.sourceAssetId || sourceAssetId,
       updatedAt: new Date().toISOString()
     };
     project.assets[section].push(asset);
@@ -499,7 +543,7 @@ function upsertGeneratedAsset(section, agentId, userMessage, body, projectId) {
   return asset;
 }
 
-async function routeAgentReply(agentId, userMessage, reply, projectId, sourceMessage) {
+async function routeAgentReply(agentId, userMessage, reply, projectId, sourceMessage, options) {
   const project = state.projects.find(item => item.id === projectId);
   if (!project || state.activeProjectId !== projectId) {
     throw new Error("The active project changed before the agent draft could be connected.");
@@ -508,8 +552,33 @@ async function routeAgentReply(agentId, userMessage, reply, projectId, sourceMes
   const activeSection = getActiveAssetSection();
   const saveAsChatLog = agentId === "scriptWriter" &&
     (isChatLogRequest(userMessage) || activeSection === "chatLogs");
-  const section = saveAsChatLog ? "chatLogs" : AGENT_OUTPUT_SECTIONS[agentId];
-  const asset = upsertGeneratedAsset(section, agentId, userMessage, reply, projectId);
+  const section = options && options.section || (saveAsChatLog ? "chatLogs" : AGENT_OUTPUT_SECTIONS[agentId]);
+  const active = getActiveAsset();
+  const targetAssetId = active && getActiveAssetSection() === section &&
+    (!String(active.body || "").trim() || isPlaceholderAsset(active)) ? active.id : null;
+  if (automationMode === "review" && !(options && options.approve)) {
+    const proposal = {
+      id: uid("change"),
+      agentId,
+      agentName: AGENTS[agentId].name,
+      userMessage,
+      reply,
+      projectId,
+      section,
+      title: createGeneratedAssetTitle(project, section, agentId, userMessage),
+      sourceAssetId: active && String(active.body || "").trim() ? active.id : null,
+      targetAssetId,
+      createdAt: new Date().toISOString()
+    };
+    project.pendingChanges.push(proposal);
+    sourceMessage.pendingApproval = true;
+    sourceMessage.pendingChangeId = proposal.id;
+    saveState();
+    renderAll();
+    setWorkspacePanel("assistant");
+    return { pending: true, proposal, notices: [], saved: true };
+  }
+  const asset = upsertGeneratedAsset(section, agentId, userMessage, reply, projectId, options);
   let storyboard = null;
   const notices = [];
 
@@ -553,6 +622,47 @@ async function routeAgentReply(agentId, userMessage, reply, projectId, sourceMes
   return { asset, storyboard, notices, saved };
 }
 
+async function approvePendingChange(changeId) {
+  const project = getActiveProject();
+  const proposal = project && project.pendingChanges.find(change => change.id === changeId);
+  if (!project || !proposal) return;
+  project.pendingChanges = project.pendingChanges.filter(change => change.id !== changeId);
+  const message = chatMessages.find(item => item.pendingChangeId === changeId) || { role: "assistant", text: proposal.reply };
+  message.pendingApproval = false;
+  try {
+    const result = await routeAgentReply(proposal.agentId, proposal.userMessage, proposal.reply,
+      project.id, message, {
+        approve: true,
+        section: proposal.section,
+        title: proposal.title,
+        sourceAssetId: proposal.sourceAssetId,
+        targetAssetId: proposal.targetAssetId
+      });
+    setStatus(result && result.storyboard ? "Approved and connected storyboard generation completed." : "Approved and saved to " + result.asset.title + ".");
+  } catch (error) {
+    console.error("Approved change failed.", error);
+    project.pendingChanges.push(proposal);
+    message.pendingApproval = true;
+    setStatus("The approved change could not be saved. It remains in the approval queue.", "error");
+    saveState();
+    renderAll();
+  }
+}
+
+function rejectPendingChange(changeId) {
+  const project = getActiveProject();
+  if (!project) return;
+  project.pendingChanges = project.pendingChanges.filter(change => change.id !== changeId);
+  const message = chatMessages.find(item => item.pendingChangeId === changeId);
+  if (message) {
+    message.pendingApproval = false;
+    message.rejected = true;
+  }
+  saveProjectChat();
+  renderAll();
+  setStatus("Proposed change rejected.");
+}
+
 function insertReply(text, message) {
   let asset = getActiveAsset();
   if (!asset) {
@@ -594,7 +704,9 @@ async function sendChat() {
     renderChat();
     try {
       const routed = await routeAgentReply(agentId, message, result.text, projectId, replyMessage);
-      if (routed && routed.notices.length) {
+      if (routed && routed.pending) {
+        setStatus("Draft queued for approval. Review the proposed change in the Agent panel.");
+      } else if (routed && routed.notices.length) {
         setStatus("Answered via " + result.providerName + ". Saved to " +
           (routed.storyboard ? routed.storyboard.title : routed.asset.title) +
           "; " + routed.notices.join("; ") + ".", "error");

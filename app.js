@@ -401,6 +401,31 @@ function initializeChatHelp() {
   setChatHelpCollapsed(collapsed, false);
 }
 
+function initializeAutomationMode() {
+  const select = document.getElementById("automationMode");
+  if (!select) return;
+  let savedMode = "auto";
+  try {
+    savedMode = localStorage.getItem("sa_automation_mode") === "review" ? "review" : "auto";
+  } catch (error) {
+    savedMode = "auto";
+  }
+  automationMode = savedMode;
+  select.value = savedMode;
+  select.addEventListener("change", () => {
+    automationMode = select.value === "review" ? "review" : "auto";
+    try {
+      localStorage.setItem("sa_automation_mode", automationMode);
+    } catch (error) {
+      setStatus("Agent update mode could not be remembered, but this session will continue.", "error");
+    }
+    renderApprovalQueue();
+    setStatus(automationMode === "review"
+      ? "Connected agent changes will wait for your approval."
+      : "Connected agent changes will save automatically.");
+  });
+}
+
 function openHeaderReview() {
   setAppMode("pro", true);
   setWorkspacePanel("assistant");
@@ -635,6 +660,7 @@ function bootApp() {
   wireEvents();
   initializeProviderPreference();
   initializeChatHelp();
+  initializeAutomationMode();
   renderAll();
   setAppMode(readModePreference(), false);
   setWorkspacePanel(getActiveAsset() ? "editor" : "library");
