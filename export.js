@@ -27,8 +27,12 @@ function importProjectJson(file) {
       if (!project.id || !project.assets || project.version) throw new Error("Invalid project");
       if (!project.createdAt) project.createdAt = new Date().toISOString();
       if (!project.seedIdea) project.seedIdea = "";
-      const required = ["storyBible", "world", "characters", "episodes", "storyboards", "fights", "chatLogs"];
+      const required = ["storyBible", "world", "characters", "episodes", "scenePackets", "storyboards", "fights", "chatLogs"];
       for (const section of required) if (!Array.isArray(project.assets[section])) project.assets[section] = [];
+      if (!Array.isArray(project.chatMessages)) project.chatMessages = [];
+      if (!Array.isArray(project.images)) project.images = [];
+      if (!Array.isArray(project.continuityFindings)) project.continuityFindings = [];
+      if (!Array.isArray(project.pendingChanges)) project.pendingChanges = [];
       const existing = state.projects.findIndex(item => item.id === project.id);
       if (existing >= 0) state.projects[existing] = project;
       else state.projects.push(project);

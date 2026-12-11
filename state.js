@@ -1,5 +1,5 @@
 const STORAGE_KEY = "storyarchitect.v1";
-const ASSET_SECTIONS = ["storyBible", "world", "characters", "episodes", "storyboards", "fights", "chatLogs"];
+const ASSET_SECTIONS = ["storyBible", "world", "characters", "episodes", "scenePackets", "storyboards", "fights", "chatLogs"];
 
 const state = {
   version: 1,
@@ -160,6 +160,7 @@ function createProject(title) {
       world: [],
       characters: [],
       episodes: [],
+      scenePackets: [],
       storyboards: [],
       fights: [],
       chatLogs: []
@@ -200,7 +201,7 @@ function addAsset(section, title) {
   if (!project) return null;
   const labels = {
     storyBible: "Story Bible", world: "World", characters: "Character",
-    episodes: "Episode", storyboards: "Storyboard", fights: "Fight", chatLogs: "Chat Log"
+    episodes: "Episode", scenePackets: "Scene Packet", storyboards: "Storyboard", fights: "Fight", chatLogs: "Chat Log"
   };
   const asset = {
     id: uid("asset"),

@@ -3,6 +3,7 @@ const SECTION_NAMES = {
   world: "World",
   characters: "Characters",
   episodes: "Episodes",
+  scenePackets: "Scene Packets",
   storyboards: "Storyboards",
   fights: "Fights",
   chatLogs: "Chat Logs"
@@ -295,6 +296,7 @@ function renderEditor() {
   const storyboardContainer = document.getElementById("storyboardContainer");
   const isStoryboard = section === "storyboards";
   const convertButton = document.getElementById("convertToComicBtn");
+  const scenePacketButton = document.getElementById("buildScenePacketBtn");
   const isScript = isScriptAsset(asset, section);
   document.getElementById("assetTitle").value = asset ? asset.title : "";
   document.getElementById("assetBody").value = asset ? asset.body : "";
@@ -302,6 +304,7 @@ function renderEditor() {
   storyboardContainer.hidden = !isStoryboard;
   convertButton.hidden = !isScript;
   convertButton.disabled = storyboardGenerating;
+  scenePacketButton.hidden = !(asset && section === "episodes" && String(asset.body || "").trim());
   document.getElementById("assetBody").placeholder = asset ? "Write or paste story material..." : "Select or add an asset.";
   help.textContent = isStoryboard
     ? "Six-panel storyboard for " + parseStoryboardTitle(asset) + ". Draw any panel with Puter."
@@ -779,6 +782,89 @@ function renderChatLogPreview() {
     preview.appendChild(row);
   }
   preview.hidden = false;
+}
+
+function splitEpisodeScenes(body) {
+  const source = String(body || "").trim();
+  const matches = Array.from(source.matchAll(/(^|\n)\s*((?:INT\.|EXT\.|INT\/EXT\.|FADE IN\b|FADE OUT\b|SCENE\s+\d+\b)[^\n]*)/gim));
+  if (!matches.length) return [{ heading: "Episode opening", body: source }];
+  return matches.map((match, index) => {
+    const start = match.index + match[1].length;
+    const end = index + 1 < matches.length ? matches[index + 1].index : source.length;
+    return { heading: match[2].trim(), body: source.slice(start, end).trim() };
+  });
+}
+
+function buildScenePacketBody(project, episode, scenes) {
+  const conflict = project.assets.storyBible.find(asset => asset.title === "Main Conflict") ||
+    project.assets.storyBible.find(asset => asset.title === "Core Idea");
+  const blocks = scenes.map((scene, index) => {
+    const sceneText = scene.body.toLowerCase();
+    const cast = project.assets.characters.filter(character => sceneText.includes(character.title.trim().toLowerCase()));
+    const relatedFights = project.assets.fights.filter(fight => {
+      const fightText = String(fight.body || "").toLowerCase();
+      return fightText.includes(scene.heading.toLowerCase()) || cast.some(character => fightText.includes(character.title.toLowerCase()));
+    });
+    const relatedStoryboards = project.assets.storyboards.filter(storyboard => {
+      try {
+        const data = JSON.parse(storyboard.body);
+        return data.sourceAssetId === episode.id || data.sourceTitle === episode.title;
+      } catch (error) {
+        return false;
+      }
+    });
+    const dialogue = scene.body.split(/\r?\n/).filter(line => /^\s*[A-Z][A-Z0-9 _-]{1,30}:\s*\S+/.test(line));
+    const props = scene.body.split(/\r?\n/).filter(line => /\b(holds|carries|uses|wears|draws|grabs|weapon|key|map|artifact|device|relic)\b/i.test(line));
+    const location = scene.heading.replace(/^(?:INT\.|EXT\.|INT\/EXT\.)\s*/i, "").trim() || "Unspecified location";
+    const panelNotes = relatedStoryboards.flatMap(storyboard => {
+      try {
+        const data = JSON.parse(storyboard.body);
+        return (data.panels || []).map((panel, panelIndex) => "- Panel " + (panelIndex + 1) + ": " + panel.visualDescription + (panel.imageSrc ? " [image generated]" : " [image pending]"));
+      } catch (error) {
+        return [];
+      }
+    });
+    return [
+      "## Scene " + (index + 1) + ": " + scene.heading,
+      "### Cast\n" + (cast.length ? cast.map(character => "- " + character.title).join("\n") : "- No named characters detected yet."),
+      "### Location\n" + location,
+      "### Conflict\n" + (conflict ? conflict.body : "No Main Conflict asset is linked yet."),
+      "### Dialogue\n" + (dialogue.length ? dialogue.join("\n") : "No formatted dialogue detected yet."),
+      "### Fight choreography\n" + (relatedFights.length ? relatedFights.map(fight => "- " + fight.title + ": " + fight.body).join("\n") : "No related fight choreography yet."),
+      "### Props / visual cues\n" + (props.length ? props.join("\n") : "No likely props or visual cues detected yet."),
+      "### Storyboard panels\n" + (panelNotes.length ? panelNotes.join("\n") : "No storyboard panels linked yet.")
+    ].join("\n\n");
+  });
+  return "# Scene Packet: " + episode.title + "\n\n" + blocks.join("\n\n");
+}
+
+function buildScenePacket() {
+  const project = getActiveProject();
+  const episode = getActiveAsset();
+  if (!project || getActiveAssetSection() !== "episodes" || !episode || !String(episode.body || "").trim()) {
+    setStatus("Select a written episode before building a scene packet.", "error");
+    return;
+  }
+  const body = buildScenePacketBody(project, episode, splitEpisodeScenes(episode.body));
+  let packet = project.assets.scenePackets.find(asset => asset.sourceAssetId === episode.id);
+  if (!packet) {
+    packet = {
+      id: uid("asset"),
+      title: episode.title + " Scene Packet",
+      body: "",
+      sourceAssetId: episode.id,
+      generatedBy: "scenePacketBuilder",
+      updatedAt: new Date().toISOString()
+    };
+    project.assets.scenePackets.push(packet);
+  }
+  packet.body = body;
+  packet.updatedAt = new Date().toISOString();
+  state.activeAssetId = packet.id;
+  const saved = saveState();
+  renderAll();
+  setWorkspacePanel("editor");
+  setStatus(saved ? "Scene packet built from " + episode.title + "." : "Scene packet built, but browser storage is full.", saved ? undefined : "error");
 }
 
 function openClanDialog() {

@@ -3,6 +3,7 @@ const HEALTH_SECTIONS = {
   world: "World",
   characters: "Characters",
   episodes: "Episodes",
+  scenePackets: "Scene Packets",
   storyboards: "Storyboards",
   fights: "Fights",
   chatLogs: "Chat Logs"
@@ -218,6 +219,7 @@ function renderHealth(project) {
   if (!assets.world.length) addCheck("warning", "World is empty", "World Smith has no setting notes to ground the story.");
   if (!assets.characters.length) addCheck("warning", "Characters are missing", "Character Forge should create at least a protagonist and an opposing force.");
   if (!assets.episodes.length) addCheck("warning", "No episodes yet", "Plot Architect or Script Writer can create the first episode.");
+  if (assets.episodes.length && !assets.scenePackets.length) addCheck("warning", "No scene packets yet", "Build a scene packet to bundle cast, locations, dialogue, fights, props, and panels.");
   if (assets.episodes.length && !assets.fights.length) addCheck("warning", "No fight choreography", "Fight Choreographer can turn an episode conflict into a fight plan.");
   let panelsWithoutImages = 0;
   for (const storyboard of assets.storyboards) {

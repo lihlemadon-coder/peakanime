@@ -556,6 +556,7 @@ function wireEvents() {
     document.getElementById("clanDialog").close();
   });
   document.getElementById("convertToComicBtn").addEventListener("click", convertActiveScriptToStoryboard);
+  document.getElementById("buildScenePacketBtn").addEventListener("click", buildScenePacket);
   for (const button of document.querySelectorAll("[data-workspace-panel]")) {
     button.addEventListener("click", () => setWorkspacePanel(button.dataset.workspacePanel));
   }
