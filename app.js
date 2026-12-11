@@ -557,6 +557,10 @@ function wireEvents() {
   });
   document.getElementById("convertToComicBtn").addEventListener("click", convertActiveScriptToStoryboard);
   document.getElementById("buildScenePacketBtn").addEventListener("click", buildScenePacket);
+  document.getElementById("regenerateConnectedBtn").addEventListener("click", () => {
+    const asset = getActiveAsset();
+    if (asset) regenerateConnectedAssets(asset.id);
+  });
   for (const button of document.querySelectorAll("[data-workspace-panel]")) {
     button.addEventListener("click", () => setWorkspacePanel(button.dataset.workspacePanel));
   }

@@ -17,6 +17,7 @@ let automationMode = "auto";
 let chatThinking = false;
 let clanGenerating = false;
 let storyboardGenerating = false;
+let regenerationGenerating = false;
 let projectReviewGenerating = false;
 let latestProjectReview = null;
 const imageGenerating = new Set();
@@ -297,6 +298,7 @@ function renderEditor() {
   const isStoryboard = section === "storyboards";
   const convertButton = document.getElementById("convertToComicBtn");
   const scenePacketButton = document.getElementById("buildScenePacketBtn");
+  const regenerateButton = document.getElementById("regenerateConnectedBtn");
   const isScript = isScriptAsset(asset, section);
   document.getElementById("assetTitle").value = asset ? asset.title : "";
   document.getElementById("assetBody").value = asset ? asset.body : "";
@@ -305,6 +307,10 @@ function renderEditor() {
   convertButton.hidden = !isScript;
   convertButton.disabled = storyboardGenerating;
   scenePacketButton.hidden = !(asset && section === "episodes" && String(asset.body || "").trim());
+  const connectedCount = asset ? collectDependentAssets(getActiveProject(), asset.id).length : 0;
+  regenerateButton.hidden = !connectedCount;
+  regenerateButton.disabled = regenerationGenerating;
+  regenerateButton.textContent = regenerationGenerating ? "Regenerating..." : "↻ Regenerate " + connectedCount + " connected";
   document.getElementById("assetBody").placeholder = asset ? "Write or paste story material..." : "Select or add an asset.";
   help.textContent = isStoryboard
     ? "Six-panel storyboard for " + parseStoryboardTitle(asset) + ". Draw any panel with Puter."
@@ -451,7 +457,9 @@ function renderApprovalQueue() {
     const title = document.createElement("strong");
     title.textContent = change.title;
     const detail = document.createElement("p");
-    detail.textContent = change.agentName + " will add this to " + SECTION_NAMES[change.section] + ".";
+    detail.textContent = change.kind === "regeneration"
+      ? change.agentName + " proposes refreshing " + change.dependentIds.length + " connected asset(s)."
+      : change.agentName + " will add this to " + SECTION_NAMES[change.section] + ".";
     const actions = document.createElement("div");
     actions.className = "approval-actions";
     const approve = document.createElement("button");
@@ -630,6 +638,12 @@ async function approvePendingChange(changeId) {
   const proposal = project && project.pendingChanges.find(change => change.id === changeId);
   if (!project || !proposal) return;
   project.pendingChanges = project.pendingChanges.filter(change => change.id !== changeId);
+  if (proposal.kind === "regeneration") {
+    saveState();
+    renderAll();
+    await regenerateConnectedAssets(proposal.rootAssetId, { approved: true });
+    return;
+  }
   const message = chatMessages.find(item => item.pendingChangeId === changeId) || { role: "assistant", text: proposal.reply };
   message.pendingApproval = false;
   try {
@@ -838,13 +852,7 @@ function buildScenePacketBody(project, episode, scenes) {
   return "# Scene Packet: " + episode.title + "\n\n" + blocks.join("\n\n");
 }
 
-function buildScenePacket() {
-  const project = getActiveProject();
-  const episode = getActiveAsset();
-  if (!project || getActiveAssetSection() !== "episodes" || !episode || !String(episode.body || "").trim()) {
-    setStatus("Select a written episode before building a scene packet.", "error");
-    return;
-  }
+function upsertScenePacketForEpisode(project, episode) {
   const body = buildScenePacketBody(project, episode, splitEpisodeScenes(episode.body));
   let packet = project.assets.scenePackets.find(asset => asset.sourceAssetId === episode.id);
   if (!packet) {
@@ -860,11 +868,166 @@ function buildScenePacket() {
   }
   packet.body = body;
   packet.updatedAt = new Date().toISOString();
+  return packet;
+}
+
+function buildScenePacket() {
+  const project = getActiveProject();
+  const episode = getActiveAsset();
+  if (!project || getActiveAssetSection() !== "episodes" || !episode || !String(episode.body || "").trim()) {
+    setStatus("Select a written episode before building a scene packet.", "error");
+    return;
+  }
+  const packet = upsertScenePacketForEpisode(project, episode);
   state.activeAssetId = packet.id;
   const saved = saveState();
   renderAll();
   setWorkspacePanel("editor");
   setStatus(saved ? "Scene packet built from " + episode.title + "." : "Scene packet built, but browser storage is full.", saved ? undefined : "error");
+}
+
+function projectAssetReferences(project) {
+  const references = [];
+  for (const [section, assets] of Object.entries(project.assets || {})) {
+    for (const asset of Array.isArray(assets) ? assets : []) {
+      let sourceAssetId = asset.sourceAssetId || null;
+      if (section === "storyboards") {
+        try {
+          sourceAssetId = JSON.parse(asset.body).sourceAssetId || sourceAssetId;
+        } catch (error) {
+          // The continuity guard reports invalid storyboard data separately.
+        }
+      }
+      references.push({ id: asset.id, section, title: asset.title, body: String(asset.body || ""), generatedBy: asset.generatedBy, sourceAssetId });
+    }
+  }
+  for (const image of Array.isArray(project.images) ? project.images : []) {
+    references.push({ id: image.id, section: "images", title: image.title || "Generated image", body: String(image.prompt || ""), generatedBy: "imageStudio", sourceAssetId: image.sourceAssetId || null });
+  }
+  return references;
+}
+
+function collectDependentAssets(project, rootAssetId) {
+  if (!project) return [];
+  const references = projectAssetReferences(project);
+  const byId = new Map(references.map(reference => [reference.id, reference]));
+  const root = byId.get(rootAssetId);
+  if (!root) return [];
+  const seen = new Set([rootAssetId]);
+  const queue = [{ reference: root, depth: 0 }];
+  const dependents = [];
+  while (queue.length) {
+    const current = queue.shift();
+    for (const reference of references) {
+      if (seen.has(reference.id) || !reference.generatedBy) continue;
+      const direct = reference.sourceAssetId === current.reference.id;
+      const mentioned = String(current.reference.title || "").trim().length > 2 &&
+        reference.body.toLowerCase().includes(String(current.reference.title).trim().toLowerCase());
+      if (!direct && !mentioned) continue;
+      seen.add(reference.id);
+      const dependent = { ...reference, depth: current.depth + 1 };
+      dependents.push(dependent);
+      queue.push({ reference: dependent, depth: dependent.depth });
+    }
+  }
+  return dependents.sort((a, b) => a.depth - b.depth);
+}
+
+async function regenerateImageStudioAsset(project, reference) {
+  const image = (project.images || []).find(item => item.id === reference.id);
+  if (!image) return;
+  if (!window.puter || !window.puter.ai || typeof window.puter.ai.txt2img !== "function") {
+    throw new Error("Puter image generation is unavailable.");
+  }
+  const result = await window.puter.ai.txt2img(image.prompt, { aspect_ratio: "3:4" });
+  const source = result && typeof result.src === "string" ? result.src : typeof result === "string" ? result : "";
+  if (!isSafeStoryboardImageSource(source)) throw new Error("Puter returned an unsupported image.");
+  image.src = source;
+  image.createdAt = new Date().toISOString();
+}
+
+async function regenerateDependentAsset(project, reference, root) {
+  if (reference.section === "scenePackets") {
+    const source = findProjectAsset(project, reference.sourceAssetId);
+    if (source && project.assets.episodes.includes(source)) upsertScenePacketForEpisode(project, source);
+    return;
+  }
+  if (reference.section === "storyboards") {
+    const source = findProjectAsset(project, reference.sourceAssetId);
+    if (source && project.assets.episodes.includes(source)) await createStoryboardFromScript(source, project, source && project.assets.storyboards.find(asset => asset.id === reference.id));
+    return;
+  }
+  if (reference.section === "images") {
+    await regenerateImageStudioAsset(project, reference);
+    return;
+  }
+  if (!reference.generatedBy || !AGENTS[reference.generatedBy]) return;
+  const sourceText = root.title + "\n" + String(root.body || "").slice(0, 12000);
+  const prompt = [
+    "Regenerate this connected " + SECTION_NAMES[reference.section] + " asset so it reflects the changed source material.",
+    "Keep established canon that is still compatible. Return only the replacement content, without commentary.",
+    "Changed source:\n" + sourceText,
+    "Existing dependent asset:\n" + reference.body.slice(0, 12000)
+  ].join("\n\n");
+  const result = await callAI(reference.generatedBy, prompt);
+  const asset = findProjectAsset(project, reference.id);
+  if (asset) {
+    asset.body = result.text.trim();
+    asset.updatedAt = new Date().toISOString();
+    asset.generatedBy = reference.generatedBy;
+  }
+}
+
+async function regenerateConnectedAssets(rootAssetId, options) {
+  const project = getActiveProject();
+  const root = project && findProjectAsset(project, rootAssetId);
+  if (!project || !root) return;
+  const dependents = collectDependentAssets(project, rootAssetId);
+  if (!dependents.length) {
+    setStatus("No generated assets are connected to " + root.title + ".");
+    renderEditor();
+    return;
+  }
+  if (automationMode === "review" && !(options && options.approved)) {
+    project.pendingChanges.push({
+      id: uid("change"),
+      kind: "regeneration",
+      title: "Regenerate connected assets for " + root.title,
+      rootAssetId,
+      dependentIds: dependents.map(asset => asset.id),
+      agentName: "Continuity Guard",
+      createdAt: new Date().toISOString()
+    });
+    saveState();
+    renderAll();
+    setWorkspacePanel("assistant");
+    setStatus("Regeneration queued for approval.");
+    return;
+  }
+  regenerationGenerating = true;
+  renderEditor();
+  setStatus("Regenerating " + dependents.length + " connected asset(s)...");
+  const failures = [];
+  try {
+    for (const dependent of dependents) {
+      try {
+        await regenerateDependentAsset(project, dependent, root);
+      } catch (error) {
+        console.error("Connected regeneration failed for " + dependent.title, error);
+        failures.push(dependent.title);
+      }
+    }
+    saveState();
+    renderAll();
+    state.activeAssetId = root.id;
+    renderAll();
+    setStatus(failures.length
+      ? "Regeneration finished with issues: " + failures.join(", ")
+      : "Regenerated " + dependents.length + " connected asset(s) from " + root.title + ".", failures.length ? "error" : undefined);
+  } finally {
+    regenerationGenerating = false;
+    renderEditor();
+  }
 }
 
 function openClanDialog() {
@@ -1068,7 +1231,7 @@ function validateStoryboardReply(reply) {
   });
 }
 
-async function createStoryboardFromScript(source, project) {
+async function createStoryboardFromScript(source, project, existingAsset) {
   const isEpisode = project && Array.isArray(project.assets.episodes) &&
     project.assets.episodes.some(asset => asset.id === (source && source.id));
   if (!project || !source || !isEpisode || !String(source.body || "").trim()) {
@@ -1084,19 +1247,34 @@ async function createStoryboardFromScript(source, project) {
   ].join("\n\n");
   const result = await callAI("scriptWriter", prompt);
   const panels = validateStoryboardReply(parseStructuredReply(result.text));
+  let previousPanels = [];
+  if (existingAsset) {
+    try {
+      previousPanels = JSON.parse(existingAsset.body).panels || [];
+    } catch (error) {
+      previousPanels = [];
+    }
+  }
+  panels.forEach((panel, index) => {
+    if (previousPanels[index] && previousPanels[index].imageSrc) panel.imageSrc = previousPanels[index].imageSrc;
+  });
   const storyboard = {
     sourceTitle: source.title,
     sourceAssetId: source.id,
     panels
   };
-  const asset = {
+  const asset = existingAsset || {
     id: uid("asset"),
     title: source.title + " Comic Storyboard",
-    body: JSON.stringify(storyboard, null, 2),
+    body: "",
     generatedBy: "scriptWriter",
     updatedAt: new Date().toISOString()
   };
-  project.assets.storyboards.push(asset);
+  asset.body = JSON.stringify(storyboard, null, 2);
+  asset.sourceAssetId = source.id;
+  asset.generatedBy = "scriptWriter";
+  asset.updatedAt = new Date().toISOString();
+  if (!existingAsset) project.assets.storyboards.push(asset);
   return asset;
 }
 
