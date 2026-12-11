@@ -32,6 +32,7 @@ function importProjectJson(file) {
       if (!Array.isArray(project.chatMessages)) project.chatMessages = [];
       if (!Array.isArray(project.images)) project.images = [];
       if (!Array.isArray(project.continuityFindings)) project.continuityFindings = [];
+      if (!Array.isArray(project.continuityReviews)) project.continuityReviews = [];
       if (!Array.isArray(project.pendingChanges)) project.pendingChanges = [];
       const existing = state.projects.findIndex(item => item.id === project.id);
       if (existing >= 0) state.projects[existing] = project;

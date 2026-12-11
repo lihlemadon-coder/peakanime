@@ -258,6 +258,76 @@ function renderHealth(project) {
   document.getElementById("healthSummary").textContent = total + " connected node(s) · " + checks.length + " health check(s)";
 }
 
+function buildSemanticReviewSnapshot(project) {
+  const sections = [];
+  if (String(project.seedIdea || "").trim()) sections.push("PROJECT IDEA:\n" + project.seedIdea);
+  for (const [section, assets] of Object.entries(project.assets || {})) {
+    for (const asset of Array.isArray(assets) ? assets : []) {
+      if (!String(asset.body || "").trim()) continue;
+      sections.push((HEALTH_SECTIONS[section] || section) + ": " + asset.title + "\n" + asset.body);
+    }
+  }
+  return sections.join("\n\n").slice(0, 50000);
+}
+
+function latestSemanticReview(project) {
+  return Array.isArray(project.continuityReviews) && project.continuityReviews.length
+    ? project.continuityReviews[0]
+    : null;
+}
+
+function renderSemanticReview(project) {
+  const report = document.getElementById("semanticReviewReport");
+  const latest = latestSemanticReview(project);
+  if (!latest) {
+    report.hidden = true;
+    report.textContent = "";
+    return;
+  }
+  report.hidden = false;
+  report.textContent = "Reviewed " + new Date(latest.createdAt).toLocaleString() + "\n\n" + latest.report;
+}
+
+async function runSemanticReview() {
+  const project = getActiveProject();
+  const button = document.getElementById("runSemanticReviewBtn");
+  if (!project) return;
+  if (!window.puter || !window.puter.ai || typeof window.puter.ai.chat !== "function") {
+    healthStatus("Puter is unavailable. Open the live HTTPS site to run the deep review.", "error");
+    return;
+  }
+  button.disabled = true;
+  button.textContent = "Reviewing canon...";
+  healthStatus("Reviewer is checking story logic...");
+  const prompt = [
+    "Review this story project for semantic continuity problems.",
+    "Check character motivations, relationships, world rules, timelines, episode causality, fight logic, and whether storyboard plans match the written story.",
+    "Separate definite contradictions from optional improvements. Reference exact asset names. Do not invent missing facts.",
+    "Return sections: Overall assessment, Definite contradictions, Risky or unclear continuity, What is consistent, and Prioritized fixes.",
+    buildSemanticReviewSnapshot(project)
+  ].join("\n\n");
+  try {
+    const result = await window.puter.ai.chat([
+      { role: "system", content: "You are a careful continuity editor for a story-planning application." },
+      { role: "user", content: prompt }
+    ], { model: "google/gemini-2.5-flash" });
+    const report = typeof result === "string" ? result : result && result.message && result.message.content;
+    if (!report) throw new Error("Reviewer returned no report.");
+    if (!Array.isArray(project.continuityReviews)) project.continuityReviews = [];
+    project.continuityReviews.unshift({ id: "review-" + Date.now().toString(36), createdAt: new Date().toISOString(), report });
+    project.continuityReviews = project.continuityReviews.slice(0, 5);
+    const saved = saveState();
+    renderSemanticReview(project);
+    healthStatus(saved ? "Deep continuity review saved." : "Review generated, but browser storage is full.", saved ? undefined : "error");
+  } catch (error) {
+    console.error("Deep continuity review failed.", error);
+    healthStatus("Deep review failed. Check Puter availability and try again.", "error");
+  } finally {
+    button.disabled = false;
+    button.textContent = "✦ Run deep continuity review";
+  }
+}
+
 function bootHealth() {
   loadState();
   const project = getActiveProject();
@@ -273,6 +343,8 @@ function bootHealth() {
   document.getElementById("healthProjectStatus").textContent = project.title;
   renderDependencyGraph(project);
   renderHealth(project);
+  renderSemanticReview(project);
+  document.getElementById("runSemanticReviewBtn").addEventListener("click", runSemanticReview);
   healthStatus("Checked " + new Date().toLocaleTimeString());
 }
 

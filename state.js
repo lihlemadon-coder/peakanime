@@ -142,6 +142,7 @@ function ensureProjectSections(project) {
   if (!Array.isArray(project.chatMessages)) project.chatMessages = [];
   if (!Array.isArray(project.images)) project.images = [];
   if (!Array.isArray(project.continuityFindings)) project.continuityFindings = [];
+  if (!Array.isArray(project.continuityReviews)) project.continuityReviews = [];
   if (!Array.isArray(project.pendingChanges)) project.pendingChanges = [];
 }
 
@@ -154,6 +155,7 @@ function createProject(title) {
     chatMessages: [],
     images: [],
     continuityFindings: [],
+    continuityReviews: [],
     pendingChanges: [],
     assets: {
       storyBible: [],
