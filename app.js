@@ -409,6 +409,24 @@ function openHeaderReview() {
   runProjectReview();
 }
 
+function projectHasImageSourceData(project) {
+  if (!project) return false;
+  if (String(project.seedIdea || "").trim()) return true;
+  return Object.values(project.assets || {}).some(assets =>
+    Array.isArray(assets) && assets.some(asset => String(asset.body || "").trim()));
+}
+
+function updateImageStudioAccess() {
+  const button = document.getElementById("imageStudioBtn");
+  if (!button) return;
+  const available = projectHasImageSourceData(getActiveProject());
+  button.disabled = !available;
+  button.title = available
+    ? "Open Image Studio and generate visuals from this project"
+    : "Add a story idea or asset before opening Image Studio";
+  button.setAttribute("aria-disabled", String(!available));
+}
+
 function wireEvents() {
   document.getElementById("sidebarToggleBtn").addEventListener("click", toggleProjectSidebar);
   document.getElementById("newProjectBtn").addEventListener("click", promptForProject);
@@ -432,6 +450,7 @@ function wireEvents() {
     if (!project) return;
     project.seedIdea = event.target.value;
     scheduleSave();
+    updateImageStudioAccess();
   });
 
   document.getElementById("assetTitle").addEventListener("input", event => {
@@ -450,6 +469,7 @@ function wireEvents() {
     document.getElementById("convertToComicBtn").hidden =
       !isScriptAsset(asset, getActiveAssetSection());
     scheduleSave();
+    updateImageStudioAccess();
   });
   document.getElementById("deleteAssetBtn").addEventListener("click", () => {
     const asset = getActiveAsset();
@@ -473,6 +493,10 @@ function wireEvents() {
   document.getElementById("proModeBtn").addEventListener("click", () => setAppMode("pro", true));
   document.getElementById("helpFocusBtn").addEventListener("click", openWelcomeDialog);
   document.getElementById("headerReviewBtn").addEventListener("click", openHeaderReview);
+  document.getElementById("imageStudioBtn").addEventListener("click", () => {
+    if (!projectHasImageSourceData(getActiveProject())) return;
+    window.location.href = "image-studio.html";
+  });
   document.getElementById("chatHelpToggleBtn").addEventListener("click", () => {
     const panel = document.getElementById("chatHelpPanel");
     setChatHelpCollapsed(!panel.classList.contains("collapsed"), true);

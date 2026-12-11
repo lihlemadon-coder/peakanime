@@ -411,6 +411,7 @@ function renderAll() {
   renderEditor();
   renderAgents();
   renderChat();
+  if (typeof updateImageStudioAccess === "function") updateImageStudioAccess();
   const mapContainer = document.getElementById("mapContainer");
   if (!mapContainer.hidden) renderRelationshipMap(mapContainer);
 }
@@ -988,6 +989,25 @@ function buildProjectReviewSnapshot(project) {
       count: assets.length,
       images: sectionImages,
       titles: assets.map(asset => asset.title)
+    });
+  }
+  const imageStudioImages = Array.isArray(project.images) ? project.images : [];
+  if (imageStudioImages.length) {
+    for (const image of imageStudioImages) {
+      if (isSafeStoryboardImageSource(image.src)) {
+        images.push({
+          src: image.src,
+          alt: image.title || "Image Studio generated image"
+        });
+      }
+      sections.push("### Image Studio: " + (image.title || "Generated image") + "\n" +
+        "Prompt: " + (image.prompt || "No prompt recorded."));
+    }
+    inventory.push({
+      label: "Image Studio",
+      count: imageStudioImages.length,
+      images: imageStudioImages.filter(image => isSafeStoryboardImageSource(image.src)).length,
+      titles: imageStudioImages.map(image => image.title || "Generated image")
     });
   }
   const unsavedReplies = chatMessages.filter(message => message.role === "assistant");

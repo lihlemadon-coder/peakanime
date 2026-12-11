@@ -15,8 +15,9 @@ function parseRelationships() {
   ]));
   const relationships = [];
   characters.forEach((character, source) => {
-    for (const line of character.body.split(/\r?\n/)) {
-      const match = line.match(/^\s*REL:\s*(.+?)\s*\|\s*(family|ally|enemy|mentor)\s*$/i);
+    for (const rawLine of String(character.body || "").split(/\r?\n/)) {
+      const line = rawLine.replace(/^[\s>*\-•]+/, "").replace(/\*\*/g, "");
+      const match = line.match(/\bREL\s*:\s*(.+?)\s*\|\s*(family|ally|enemy|mentor)\b/i);
       if (!match) continue;
       const target = byName.get(match[1].trim().toLowerCase());
       if (target !== undefined) relationships.push({ source, target, type: match[2].toLowerCase() });
@@ -53,8 +54,14 @@ function renderRelationshipMap(container) {
     line.setAttribute("x2", end.x);
     line.setAttribute("y2", end.y);
     line.setAttribute("stroke", RELATIONSHIP_COLORS[relationship.type]);
+    line.style.stroke = RELATIONSHIP_COLORS[relationship.type];
+    line.setAttribute("stroke-width", "4");
     line.setAttribute("class", "map-edge");
     line.setAttribute("aria-label", relationship.type);
+    line.setAttribute("data-relationship", relationship.type);
+    const title = document.createElementNS(namespace, "title");
+    title.textContent = relationship.type + " relationship";
+    line.appendChild(title);
     svg.appendChild(line);
   }
 

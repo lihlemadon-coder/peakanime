@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Image Studio · Story Architect</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://js.puter.com/v2/"></script>
+</head>
+<body class="image-studio-body">
+  <header class="image-studio-header">
+    <a class="image-studio-back" href="index.html">← Story Architect</a>
+    <div>
+      <span class="image-studio-kicker">IMAGE STUDIO</span>
+      <h1>Turn your story into visuals</h1>
+    </div>
+    <span id="imageProjectStatus" class="image-project-status"></span>
+  </header>
+
+  <main id="imageStudioRoot" class="image-studio-app">
+    <section id="imageStudioLocked" class="image-studio-locked" hidden>
+      <span class="image-lock-mark" aria-hidden="true">✦</span>
+      <h2>Add a little story data first</h2>
+      <p>Generate an idea in Guided mode or create a world, character, episode, or fight in Story Architect. Image Studio will then use that material to create an anime-style visual.</p>
+      <a class="primary image-studio-back-button" href="index.html">Back to Story Architect</a>
+    </section>
+
+    <section id="imageStudioWorkspace" class="image-studio-workspace" hidden>
+      <div class="image-studio-intro">
+        <div>
+          <span class="image-studio-kicker">CONNECTED TO YOUR STORY BIBLE</span>
+          <h2>Generate a character, scene, or world image</h2>
+          <p>Choose story material, refine the prompt if you want, then generate and save the image directly into this project.</p>
+        </div>
+        <div class="image-studio-engine">Puter image generation</div>
+      </div>
+
+      <div class="image-studio-controls">
+        <label for="imageSourceSelect">Story material</label>
+        <select id="imageSourceSelect" aria-label="Story material for image generation"></select>
+        <label for="imagePromptInput">Image prompt</label>
+        <textarea id="imagePromptInput" aria-label="Image prompt" placeholder="Describe the image you want to create..."></textarea>
+        <button id="generateImageBtn" class="primary" type="button">✦ Generate anime image</button>
+      </div>
+
+      <div id="imageStudioStatus" class="image-studio-status" role="status" aria-live="polite">Ready</div>
+      <section>
+        <div class="image-gallery-heading">
+          <h2>Project image gallery</h2>
+          <span>Images are included in project export and Reviewer.</span>
+        </div>
+        <div id="imageGallery" class="image-gallery" aria-live="polite"></div>
+      </section>
+    </section>
+  </main>
+
+  <script src="state.js"></script>
+  <script src="image-studio.js"></script>
+</body>
+</html>

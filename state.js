@@ -76,6 +76,7 @@ function ensureProjectSections(project) {
     if (!Array.isArray(project.assets[section])) project.assets[section] = [];
   }
   if (!Array.isArray(project.chatMessages)) project.chatMessages = [];
+  if (!Array.isArray(project.images)) project.images = [];
 }
 
 function createProject(title) {
@@ -85,6 +86,7 @@ function createProject(title) {
     seedIdea: "",
     createdAt: new Date().toISOString(),
     chatMessages: [],
+    images: [],
     assets: {
       storyBible: [],
       world: [],
