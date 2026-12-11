@@ -418,13 +418,22 @@ function projectHasImageSourceData(project) {
 
 function updateImageStudioAccess() {
   const button = document.getElementById("imageStudioBtn");
-  if (!button) return;
   const available = projectHasImageSourceData(getActiveProject());
-  button.disabled = !available;
-  button.title = available
-    ? "Open Image Studio and generate visuals from this project"
-    : "Add a story idea or asset before opening Image Studio";
-  button.setAttribute("aria-disabled", String(!available));
+  if (button) {
+    button.disabled = !available;
+    button.title = available
+      ? "Open Image Studio and generate visuals from this project"
+      : "Add a story idea or asset before opening Image Studio";
+    button.setAttribute("aria-disabled", String(!available));
+  }
+  const healthButton = document.getElementById("healthBtn");
+  if (healthButton) {
+    healthButton.disabled = !available;
+    healthButton.title = available
+      ? "Open Project Health and inspect the dependency graph"
+      : "Add a story idea or asset before opening Project Health";
+    healthButton.setAttribute("aria-disabled", String(!available));
+  }
 }
 
 function wireEvents() {
@@ -496,6 +505,10 @@ function wireEvents() {
   document.getElementById("imageStudioBtn").addEventListener("click", () => {
     if (!projectHasImageSourceData(getActiveProject())) return;
     window.location.href = "image-studio.html";
+  });
+  document.getElementById("healthBtn").addEventListener("click", () => {
+    if (!projectHasImageSourceData(getActiveProject())) return;
+    window.location.href = "project-health.html";
   });
   document.getElementById("chatHelpToggleBtn").addEventListener("click", () => {
     const panel = document.getElementById("chatHelpPanel");

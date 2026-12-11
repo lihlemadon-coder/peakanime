@@ -116,7 +116,7 @@ function validateCharacterDrafts(reply, minimumCount, maximumCount) {
   }));
 }
 
-async function syncScriptWriterResult(scriptText, projectId, sourceTitle) {
+async function syncScriptWriterResult(scriptText, projectId, sourceTitle, sourceAssetId) {
   const project = state.projects.find(item => item.id === projectId);
   if (!project || state.activeProjectId !== projectId) {
     throw new Error("The active project changed before the script could be synced.");
@@ -159,6 +159,7 @@ async function syncScriptWriterResult(scriptText, projectId, sourceTitle) {
     if (existing) {
       if (!String(existing.body || "").trim()) {
         existing.body = draft.profile;
+        existing.sourceAssetId = sourceAssetId || existing.sourceAssetId || null;
         existing.updatedAt = new Date().toISOString();
         charactersAdded++;
       }
@@ -176,6 +177,8 @@ async function syncScriptWriterResult(scriptText, projectId, sourceTitle) {
         id: uid("asset"),
         title: draft.name,
         body: draft.profile,
+        sourceAssetId: sourceAssetId || null,
+        generatedBy: "characterForge",
         updatedAt: new Date().toISOString()
       });
     }
@@ -193,12 +196,16 @@ async function syncScriptWriterResult(scriptText, projectId, sourceTitle) {
   if (worldAsset) {
     if (!String(worldAsset.body || "").trim() && worldAsset.title !== "World") worldAsset.title = noteTitle;
     worldAsset.body = worldNotes;
+    worldAsset.sourceAssetId = sourceAssetId || worldAsset.sourceAssetId || null;
+    worldAsset.generatedBy = "worldSmith";
     worldAsset.updatedAt = new Date().toISOString();
   } else {
     worldAsset = {
       id: uid("asset"),
       title: project.assets.world.length ? noteTitle : "World",
       body: worldNotes,
+      sourceAssetId: sourceAssetId || null,
+      generatedBy: "worldSmith",
       updatedAt: new Date().toISOString()
     };
     project.assets.world.push(worldAsset);
@@ -455,6 +462,7 @@ function upsertGeneratedAsset(section, agentId, userMessage, body, projectId) {
   }
   const active = getActiveAsset();
   const activeSection = getActiveAssetSection();
+  const sourceAssetId = active && String(active.body || "").trim() ? active.id : null;
   let asset = active && activeSection === section &&
     (!String(active.body || "").trim() || isPlaceholderAsset(active)) ? active : null;
   if (!asset) {
@@ -463,12 +471,14 @@ function upsertGeneratedAsset(section, agentId, userMessage, body, projectId) {
       title: createGeneratedAssetTitle(project, section, agentId, userMessage),
       body: "",
       generatedBy: agentId,
+      sourceAssetId,
       updatedAt: new Date().toISOString()
     };
     project.assets[section].push(asset);
   }
   asset.body = String(body || "").trim();
   asset.generatedBy = agentId;
+  if (!asset.sourceAssetId && sourceAssetId && asset.id !== sourceAssetId) asset.sourceAssetId = sourceAssetId;
   asset.updatedAt = new Date().toISOString();
   return asset;
 }
@@ -490,7 +500,7 @@ async function routeAgentReply(agentId, userMessage, reply, projectId, sourceMes
   if (agentId === "scriptWriter") {
     try {
       setStatus("Character Forge and World Smith are syncing this draft...");
-      const sync = await syncScriptWriterResult(reply, projectId, asset.title);
+      const sync = await syncScriptWriterResult(reply, projectId, asset.title, asset.id);
       if (!sync.saved) notices.push("browser storage is full");
     } catch (error) {
       console.error("Script agent collaboration failed.", error);

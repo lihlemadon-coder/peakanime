@@ -17,6 +17,7 @@ The first visit opens a short **Current State** guide; use **Help / Focus** in t
 3. On a phone-sized screen, use **Library** to add/select an asset, **Write** to edit it, and **Agent** to draft a reply. Changes autosave in that browser.
 4. To see the phone layout on a computer, narrow the browser window below 700 pixels or use the browser's device/mobile preview.
 5. Once the project has an idea or another written asset, open **Image Studio** from the header to generate and save anime-style visuals with Puter.
+6. Open **Project Health** to inspect the read-only dependency graph and see missing or stale story components.
 
 The app is static and has no backend. The repository's GitHub Actions workflow preserves ComicForge SA and publishes this app at `https://lihlemadon-coder.github.io/ComicForge-SA/vs/story-architect/`.
 

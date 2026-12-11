@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Project Health · Story Architect</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="health-body">
+  <header class="health-header">
+    <a class="image-studio-back" href="index.html">← Story Architect</a>
+    <div>
+      <span class="image-studio-kicker">PROJECT HEALTH</span>
+      <h1>Story dependency graph</h1>
+    </div>
+    <span id="healthProjectStatus" class="image-project-status"></span>
+  </header>
+
+  <main class="health-app">
+    <section id="healthLocked" class="image-studio-locked" hidden>
+      <span class="image-lock-mark" aria-hidden="true">⌁</span>
+      <h2>Add a little story data first</h2>
+      <p>Generate an idea or create a written asset in Story Architect before opening Project Health.</p>
+      <a class="primary image-studio-back-button" href="index.html">Back to Story Architect</a>
+    </section>
+
+    <section id="healthWorkspace" class="health-workspace" hidden>
+      <div class="health-intro">
+        <div>
+          <span class="image-studio-kicker">READ-ONLY FOUNDATION</span>
+          <h2>See what your story is connected to</h2>
+          <p>The graph tracks source assets, generated assets, storyboards, and images. Health warnings are suggestions only; nothing is changed automatically.</p>
+        </div>
+        <div id="healthSummary" class="health-summary"></div>
+      </div>
+
+      <section class="health-section">
+        <div class="health-section-heading">
+          <h2>Dependency graph</h2>
+          <span>Solid lines show generated dependencies. Colored lines show character relationships.</span>
+        </div>
+        <div id="dependencyGraph" class="dependency-graph" aria-live="polite"></div>
+      </section>
+
+      <section class="health-section">
+        <div class="health-section-heading">
+          <h2>Project health</h2>
+          <span id="healthCheckedAt"></span>
+        </div>
+        <div id="healthChecks" class="health-checks" aria-live="polite"></div>
+      </section>
+    </section>
+  </main>
+
+  <script src="state.js"></script>
+  <script src="project-health.js"></script>
+</body>
+</html>
