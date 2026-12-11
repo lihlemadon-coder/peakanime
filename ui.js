@@ -433,7 +433,9 @@ function isChatLogRequest(message) {
 }
 
 function createGeneratedAssetTitle(project, section, agentId, userMessage) {
-  const label = AGENT_OUTPUT_LABELS[agentId] || SECTION_NAMES[section] || "Draft";
+  const label = section === "chatLogs"
+    ? "Chat Log"
+    : AGENT_OUTPUT_LABELS[agentId] || SECTION_NAMES[section] || "Draft";
   const phrase = String(userMessage || "").replace(/\s+/g, " ").trim()
     .replace(/[.!?]+$/, "").slice(0, 54);
   const base = label + (phrase ? " — " + phrase : "");
