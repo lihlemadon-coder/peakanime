@@ -133,16 +133,26 @@ async function callOpenAICompatibleProvider(providerId, messages) {
   return text;
 }
 
-async function callAI(agentId, userMessage) {
+async function callAI(agentId, userMessage, mediaSources, requestOptions) {
   const agent = AGENTS[agentId];
   const providerId = document.getElementById("providerSelect").value;
   const provider = AI_PROVIDERS[providerId];
   if (!provider) throw new Error("Select a supported AI provider.");
-  const context = buildContext(agentId, userMessage);
+  const context = requestOptions && requestOptions.skipContext ? "" : buildContext(agentId, userMessage);
   const systemMessage = agent.system + "\n\nSTORY BIBLE CONTEXT:\n" + context;
+  const images = Array.isArray(mediaSources)
+    ? mediaSources.filter(source => typeof source === "string" &&
+      (/^https?:\/\//i.test(source) || /^data:image\/(?:png|jpe?g|webp|gif);base64,/i.test(source)))
+    : [];
+  const userContent = images.length
+    ? [{ type: "text", text: userMessage }].concat(images.map(url => ({
+      type: "image_url",
+      image_url: { url }
+    })))
+    : userMessage;
   const messages = [
     { role: "system", content: systemMessage },
-    { role: "user", content: userMessage }
+    { role: "user", content: userContent }
   ];
 
   if (providerId === "puter") {
@@ -151,7 +161,10 @@ async function callAI(agentId, userMessage) {
     }
     let result;
     try {
-      result = await window.puter.ai.chat(messages, { model: "google/gemini-2.5-flash" });
+      result = images.length
+        ? await window.puter.ai.chat(systemMessage + "\n\nUSER REQUEST:\n" + userMessage,
+          images, false, { model: "google/gemini-2.5-flash" })
+        : await window.puter.ai.chat(messages, { model: "google/gemini-2.5-flash" });
     } catch (error) {
       throw new Error("Puter request failed: " + (error && error.message ? error.message : "unknown error."));
     }

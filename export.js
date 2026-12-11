@@ -10,8 +10,8 @@ function downloadFile(filename, content, type) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function exportProjectJson() {
-  const project = getActiveProject();
+function exportProjectJson(project) {
+  if (!project || !project.id || !project.assets) project = getActiveProject();
   if (!project) return;
   const payload = JSON.stringify(project, null, 2);
   downloadFile(slug(project.title) + ".json", payload, "application/json");
@@ -27,19 +27,24 @@ function importProjectJson(file) {
       if (!project.id || !project.assets || project.version) throw new Error("Invalid project");
       if (!project.createdAt) project.createdAt = new Date().toISOString();
       if (!project.seedIdea) project.seedIdea = "";
-      const required = ["storyBible", "world", "characters", "episodes", "fights", "chatLogs"];
+      const required = ["storyBible", "world", "characters", "episodes", "storyboards", "fights", "chatLogs"];
       for (const section of required) if (!Array.isArray(project.assets[section])) project.assets[section] = [];
       const existing = state.projects.findIndex(item => item.id === project.id);
       if (existing >= 0) state.projects[existing] = project;
       else state.projects.push(project);
       state.activeProjectId = project.id;
       state.activeAssetId = null;
-      saveState();
+      const saved = saveState();
       renderAll();
-      setStatus("Saved");
+      if (saved) setStatus("Project imported.");
+      else setStatus("Project imported, but browser storage is full. Export a backup before leaving.", "error");
     } catch (error) {
-      setStatus("Error: invalid project JSON");
+      console.error("Project import failed.", error);
+      setStatus("This file is not a valid Story Architect project. Choose a JSON project backup and try again.", "error");
     }
+  };
+  reader.onerror = () => {
+    setStatus("The selected project file could not be read. Try choosing it again.", "error");
   };
   reader.readAsText(file);
 }

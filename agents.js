@@ -8,8 +8,8 @@ const AGENTS = {
   characterForge: {
     name: "Character Forge",
     icon: "🧬",
-    system: "You create deep character profiles: name, age, role, appearance, psychology, wound, want vs need, flaw, arc, voice, and REL lines.",
-    outputHint: "A deep profile and REL: Target Name | relationship lines."
+    system: "You create protagonists, supporting characters, and antagonists with equal depth: name, age, role, appearance, psychology, wound, want vs need, flaw, arc, voice, ideology, and REL lines. Make heroes and villains equally nuanced.",
+    outputHint: "A deep character profile and REL relationship lines."
   },
   plotArchitect: {
     name: "Plot Architect",
@@ -20,7 +20,7 @@ const AGENTS = {
   scriptWriter: {
     name: "Script Writer",
     icon: "🎬",
-    system: "You write screenplays with SCENE HEADINGS, present-tense action, CHARACTER NAMES before dialogue, and chat logs.",
+    system: "You write screenplays with SCENE HEADINGS, present-tense action, CHARACTER NAMES before dialogue, and chat logs. Make every newly introduced named character and setting detail explicit so Character Forge and World Smith can keep the Story Bible in sync.",
     outputHint: "Formatted screenplay or chat log."
   },
   fightChoreographer: {
@@ -29,16 +29,10 @@ const AGENTS = {
     system: "You choreograph spatially clear fights with cause and effect, power-system consistency, escalating beats, and consequences.",
     outputHint: "A spatially clear, escalating fight."
   },
-  enemyDesigner: {
-    name: "Enemy Designer",
-    icon: "👑",
-    system: "You design antagonists: ideology, method, power set, limits, personal tie to the protagonist, and why they think they are right.",
-    outputHint: "A complete antagonist profile."
-  },
   reviewer: {
     name: "Reviewer",
     icon: "🔍",
-    system: "You compare new material to the Story Bible. List contradictions, plot holes, tonal drift, and concrete fixes.",
-    outputHint: "Contradictions and concrete fixes."
+    system: "You review a complete story project, including its world, characters, scripts, dialogue, storyboard descriptions, image prompts, and attached generated panel images. Ground every finding in the supplied material, distinguish definite continuity issues from suggestions, and end with prioritized revisions.",
+    outputHint: "Project-wide findings, image notes, and priorities."
   }
 };

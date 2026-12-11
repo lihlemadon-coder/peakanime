@@ -1,4 +1,5 @@
 const STORAGE_KEY = "storyarchitect.v1";
+const ASSET_SECTIONS = ["storyBible", "world", "characters", "episodes", "storyboards", "fights", "chatLogs"];
 
 const state = {
   version: 1,
@@ -47,8 +48,10 @@ function loadState() {
       }
     }
   } catch (error) {
-    setStatus("Error loading saved state");
+    setStatus("Saved projects could not be loaded. Your browser data was left unchanged.", "error");
   }
+  state.projects = state.projects.filter(project => project && typeof project === "object");
+  for (const project of state.projects) ensureProjectSections(project);
   if (!state.projects.length) createProject("My Story");
   if (!state.activeProjectId || !getActiveProject()) state.activeProjectId = state.projects[0].id;
   if (!getActiveAsset()) state.activeAssetId = null;
@@ -59,8 +62,18 @@ function saveState() {
   refreshStoryMemory();
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    return true;
   } catch (error) {
-    setStatus("Storage full — export a backup and delete old assets");
+    setStatus("Browser storage is full. Export a backup and remove unused assets.", "error");
+    return false;
+  }
+}
+
+function ensureProjectSections(project) {
+  if (!project || typeof project !== "object") return;
+  if (!project.assets || typeof project.assets !== "object") project.assets = {};
+  for (const section of ASSET_SECTIONS) {
+    if (!Array.isArray(project.assets[section])) project.assets[section] = [];
   }
 }
 
@@ -75,6 +88,7 @@ function createProject(title) {
       world: [],
       characters: [],
       episodes: [],
+      storyboards: [],
       fights: [],
       chatLogs: []
     }
@@ -114,7 +128,7 @@ function addAsset(section, title) {
   if (!project) return null;
   const labels = {
     storyBible: "Story Bible", world: "World", characters: "Character",
-    episodes: "Episode", fights: "Fight", chatLogs: "Chat Log"
+    episodes: "Episode", storyboards: "Storyboard", fights: "Fight", chatLogs: "Chat Log"
   };
   const asset = {
     id: uid("asset"),
