@@ -11,12 +11,29 @@ const SECTION_NAMES = {
 let saveTimer = null;
 let selectedAgentId = "characterForge";
 const chatMessages = [];
+let chatProjectId = null;
 let chatThinking = false;
 let clanGenerating = false;
 let storyboardGenerating = false;
 let projectReviewGenerating = false;
 let latestProjectReview = null;
 const imageGenerating = new Set();
+
+const AGENT_OUTPUT_SECTIONS = {
+  worldSmith: "world",
+  characterForge: "characters",
+  plotArchitect: "episodes",
+  scriptWriter: "episodes",
+  fightChoreographer: "fights"
+};
+
+const AGENT_OUTPUT_LABELS = {
+  worldSmith: "World Notes",
+  characterForge: "Character Profile",
+  plotArchitect: "Episode Outline",
+  scriptWriter: "Episode Screenplay",
+  fightChoreographer: "Fight Choreography"
+};
 
 function setWorkspacePanel(panel) {
   const allowedPanels = ["library", "editor", "assistant"];
@@ -330,20 +347,49 @@ function renderAgents() {
   if (reviewButton) reviewButton.hidden = selectedAgentId !== "reviewer";
 }
 
+function hydrateProjectChat() {
+  const project = getActiveProject();
+  if (!project) return;
+  if (!Array.isArray(project.chatMessages)) project.chatMessages = [];
+  if (chatProjectId === project.id) return;
+  chatMessages.splice(0, chatMessages.length, ...project.chatMessages.slice(-80));
+  chatProjectId = project.id;
+}
+
+function saveProjectChat() {
+  const project = getActiveProject();
+  if (!project) return;
+  project.chatMessages = chatMessages.slice(-80);
+  saveState();
+}
+
 function renderChat() {
+  hydrateProjectChat();
   const transcript = document.getElementById("chatTranscript");
   transcript.innerHTML = "";
+  if (!chatMessages.length && !chatThinking) {
+    const empty = document.createElement("div");
+    empty.className = "chat-empty";
+    empty.textContent = "Agent replies will appear here and stay with this project.";
+    transcript.appendChild(empty);
+  }
   for (const message of chatMessages) {
     const bubble = document.createElement("div");
     bubble.className = "bubble " + message.role;
     bubble.textContent = message.text;
     if (message.role === "assistant") {
+      if (message.savedAssetTitle) {
+        const saved = document.createElement("span");
+        saved.className = "reply-saved";
+        saved.textContent = "Saved to " + message.savedAssetTitle;
+        bubble.appendChild(saved);
+      }
       const insert = document.createElement("button");
-      insert.textContent = "Add reply to this asset";
+      insert.textContent = message.savedAssetTitle ? "Add a copy to the selected asset" : "Add reply to this asset";
       insert.title = getActiveAsset()
         ? "Append this reply to the selected asset"
         : "No asset is selected; this will create a Chat Log";
-      insert.addEventListener("click", () => insertReply(message.text));
+      insert.addEventListener("click", () => insertReply(message.text, message));
       bubble.appendChild(insert);
     }
     transcript.appendChild(bubble);
@@ -377,14 +423,116 @@ function scheduleSave() {
   }, 300);
 }
 
-function insertReply(text) {
+function isPlaceholderAsset(asset) {
+  return Boolean(asset && !String(asset.body || "").trim() &&
+    /^new (?:story bible|world|character|episode|storyboard|fight|chat log)/i.test(String(asset.title || "").trim()));
+}
+
+function isChatLogRequest(message) {
+  return /\bchat\s*logs?|conversation(?:s)?|text messages?|message thread|dialogue transcript|SMS|DMs?\b/i.test(String(message || ""));
+}
+
+function createGeneratedAssetTitle(project, section, agentId, userMessage) {
+  const label = AGENT_OUTPUT_LABELS[agentId] || SECTION_NAMES[section] || "Draft";
+  const phrase = String(userMessage || "").replace(/\s+/g, " ").trim()
+    .replace(/[.!?]+$/, "").slice(0, 54);
+  const base = label + (phrase ? " — " + phrase : "");
+  let title = base;
+  let number = 2;
+  while (project.assets[section].some(asset => asset.title === title)) {
+    title = base + " " + number++;
+  }
+  return title;
+}
+
+function upsertGeneratedAsset(section, agentId, userMessage, body, projectId) {
+  const project = state.projects.find(item => item.id === projectId);
+  if (!project || state.activeProjectId !== projectId) {
+    throw new Error("The active project changed before the agent draft could be saved.");
+  }
+  const active = getActiveAsset();
+  const activeSection = getActiveAssetSection();
+  let asset = active && activeSection === section &&
+    (!String(active.body || "").trim() || isPlaceholderAsset(active)) ? active : null;
+  if (!asset) {
+    asset = {
+      id: uid("asset"),
+      title: createGeneratedAssetTitle(project, section, agentId, userMessage),
+      body: "",
+      generatedBy: agentId,
+      updatedAt: new Date().toISOString()
+    };
+    project.assets[section].push(asset);
+  }
+  asset.body = String(body || "").trim();
+  asset.generatedBy = agentId;
+  asset.updatedAt = new Date().toISOString();
+  return asset;
+}
+
+async function routeAgentReply(agentId, userMessage, reply, projectId, sourceMessage) {
+  const project = state.projects.find(item => item.id === projectId);
+  if (!project || state.activeProjectId !== projectId) {
+    throw new Error("The active project changed before the agent draft could be connected.");
+  }
+  if (!AGENT_OUTPUT_SECTIONS[agentId]) return null;
+  const activeSection = getActiveAssetSection();
+  const saveAsChatLog = agentId === "scriptWriter" &&
+    (isChatLogRequest(userMessage) || activeSection === "chatLogs");
+  const section = saveAsChatLog ? "chatLogs" : AGENT_OUTPUT_SECTIONS[agentId];
+  const asset = upsertGeneratedAsset(section, agentId, userMessage, reply, projectId);
+  let storyboard = null;
+  const notices = [];
+
+  if (agentId === "scriptWriter") {
+    try {
+      setStatus("Character Forge and World Smith are syncing this draft...");
+      const sync = await syncScriptWriterResult(reply, projectId, asset.title);
+      if (!sync.saved) notices.push("browser storage is full");
+    } catch (error) {
+      console.error("Script agent collaboration failed.", error);
+      notices.push("Character Forge / World Smith sync needs another try");
+    }
+
+    if (section === "episodes") {
+      try {
+        storyboardGenerating = true;
+        state.activeAssetId = asset.id;
+        renderEditor();
+        setStatus("Storyboard agent is planning six connected panels...");
+        storyboard = await createStoryboardFromScript(asset, project);
+      } catch (error) {
+        console.error("Automatic storyboard creation failed.", error);
+        notices.push("the storyboard plan could not be created");
+      } finally {
+        storyboardGenerating = false;
+      }
+    }
+  }
+
+  if (storyboard) {
+    sourceMessage.storyboardAssetTitle = storyboard.title;
+    sourceMessage.savedAssetTitle = asset.title;
+    state.activeAssetId = storyboard.id;
+  } else {
+    sourceMessage.savedAssetTitle = asset.title;
+    state.activeAssetId = asset.id;
+  }
+  const saved = saveState();
+  renderAll();
+  setWorkspacePanel("editor");
+  return { asset, storyboard, notices, saved };
+}
+
+function insertReply(text, message) {
   let asset = getActiveAsset();
   if (!asset) {
     asset = addAsset("chatLogs");
   }
   asset.body = (asset.body ? asset.body + "\n\n" : "") + text;
   asset.updatedAt = new Date().toISOString();
-  saveState();
+  if (message) message.savedAssetTitle = asset.title;
+  saveProjectChat();
   renderAll();
   setWorkspacePanel("editor");
   setStatus("Saved");
@@ -396,10 +544,8 @@ async function sendChat() {
   if (!message || chatThinking) return;
   const agentId = selectedAgentId;
   const projectId = state.activeProjectId;
-  const activeAsset = getActiveAsset();
-  const sourceTitle = activeAsset && getActiveAssetSection() === "episodes"
-    ? activeAsset.title : "Script Draft";
   chatMessages.push({ role: "user", text: message });
+  saveProjectChat();
   renderChat();
   input.value = "";
   chatThinking = true;
@@ -413,36 +559,40 @@ async function sendChat() {
   }
   try {
     const result = await callAI(agentId, message);
-    chatMessages.push({ role: "assistant", text: result.text });
+    const replyMessage = { role: "assistant", text: result.text };
+    chatMessages.push(replyMessage);
+    saveProjectChat();
     renderChat();
-    if (agentId === "scriptWriter") {
-      try {
-        setStatus("Character Forge and World Smith are syncing this script...");
-        const sync = await syncScriptWriterResult(result.text, projectId, sourceTitle);
-        if (sync.saved) {
-          setStatus("Answered via " + result.providerName + ". Character Forge added " +
-            sync.charactersAdded + " character(s); World Smith updated the world.");
-        } else {
-          setStatus("Script agents finished, but browser storage is full. Export a backup.", "error");
-        }
-      } catch (error) {
-        console.error("Script agent collaboration failed.", error);
-        const syncError = friendlyErrorMessage(error, "sync");
-        chatMessages.push({ role: "error", text: syncError });
-        renderChat();
-        setStatus(syncError, "error");
+    try {
+      const routed = await routeAgentReply(agentId, message, result.text, projectId, replyMessage);
+      if (routed && routed.notices.length) {
+        setStatus("Answered via " + result.providerName + ". Saved to " +
+          (routed.storyboard ? routed.storyboard.title : routed.asset.title) +
+          "; " + routed.notices.join("; ") + ".", "error");
+      } else if (routed) {
+        setStatus("Answered via " + result.providerName + ". Saved to " +
+          (routed.storyboard ? routed.storyboard.title : routed.asset.title) + ".");
+      } else {
+        setStatus("Answered via " + result.providerName);
       }
-    } else {
-      setStatus("Answered via " + result.providerName);
+    } catch (error) {
+      console.error("Agent draft routing failed.", error);
+      const routeError = friendlyErrorMessage(error, "chat");
+      chatMessages.push({ role: "error", text: routeError });
+      saveProjectChat();
+      renderChat();
+      setStatus(routeError, "error");
     }
   } catch (error) {
     console.error("Chat request failed.", error);
     const friendlyMessage = friendlyErrorMessage(error, "chat");
     chatMessages.push({ role: "error", text: friendlyMessage });
+    saveProjectChat();
     renderChat();
     setStatus(friendlyMessage, "error");
   } finally {
     chatThinking = false;
+    saveProjectChat();
     renderChat();
   }
 }
@@ -691,6 +841,38 @@ function validateStoryboardReply(reply) {
   });
 }
 
+async function createStoryboardFromScript(source, project) {
+  const isEpisode = project && Array.isArray(project.assets.episodes) &&
+    project.assets.episodes.some(asset => asset.id === (source && source.id));
+  if (!project || !source || !isEpisode || !String(source.body || "").trim()) {
+    throw new Error("Select a screenplay in Episodes before converting it.");
+  }
+  const prompt = [
+    "Convert this screenplay into exactly six sequential comic panels.",
+    "Return only a JSON object with this shape:",
+    '{"panels":[{"visualDescription":"...","dialogue":"...","imagePrompt":"..."}]}',
+    "Each panel needs a concise composition and a vivid standalone image prompt. Keep spoken dialogue faithful to the script. Use an empty string when a panel has no dialogue.",
+    "Screenplay title: " + source.title,
+    "Screenplay:\n" + source.body.slice(0, 18000)
+  ].join("\n\n");
+  const result = await callAI("scriptWriter", prompt);
+  const panels = validateStoryboardReply(parseStructuredReply(result.text));
+  const storyboard = {
+    sourceTitle: source.title,
+    sourceAssetId: source.id,
+    panels
+  };
+  const asset = {
+    id: uid("asset"),
+    title: source.title + " Comic Storyboard",
+    body: JSON.stringify(storyboard, null, 2),
+    generatedBy: "scriptWriter",
+    updatedAt: new Date().toISOString()
+  };
+  project.assets.storyboards.push(asset);
+  return asset;
+}
+
 async function convertActiveScriptToStoryboard() {
   if (storyboardGenerating) return;
   const source = getActiveAsset();
@@ -702,29 +884,8 @@ async function convertActiveScriptToStoryboard() {
   storyboardGenerating = true;
   renderEditor();
   setStatus("Breaking the script into six comic panels...");
-  const prompt = [
-    "Convert this screenplay into exactly six sequential comic panels.",
-    "Return only a JSON object with this shape:",
-    '{"panels":[{"visualDescription":"...","dialogue":"...","imagePrompt":"..."}]}',
-    "Each panel needs a concise composition and a vivid standalone image prompt. Keep spoken dialogue faithful to the script. Use an empty string when a panel has no dialogue.",
-    "Screenplay title: " + source.title,
-    "Screenplay:\n" + source.body.slice(0, 18000)
-  ].join("\n\n");
-
   try {
-    const result = await callAI("scriptWriter", prompt);
-    const panels = validateStoryboardReply(parseStructuredReply(result.text));
-    const storyboard = {
-      sourceTitle: source.title,
-      panels
-    };
-    const asset = {
-      id: uid("asset"),
-      title: source.title + " Comic Storyboard",
-      body: JSON.stringify(storyboard, null, 2),
-      updatedAt: new Date().toISOString()
-    };
-    project.assets.storyboards.push(asset);
+    const asset = await createStoryboardFromScript(source, project);
     state.activeAssetId = asset.id;
     const saved = saveState();
     renderAll();

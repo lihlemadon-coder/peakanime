@@ -21,6 +21,9 @@
       <span class="help-icon" aria-hidden="true">?</span>
       <span class="help-button-label">Help / Focus</span>
     </button>
+    <button id="headerReviewBtn" class="header-review" type="button" title="Review all project writing and generated images">
+      <span aria-hidden="true">🔍</span><span class="header-review-label">Reviewer</span>
+    </button>
     <div class="mode-toggle" role="group" aria-label="Workspace mode">
       <button id="guidedModeBtn" type="button" title="Use the guided three-step story setup">Beginner (Guided)</button>
       <button id="proModeBtn" type="button" title="Open the full project workspace">Pro (Workspace)</button>
@@ -108,13 +111,18 @@
 
     <aside class="right-panel panel">
       <select id="agentSelect" class="agent-select" aria-label="AI agent"></select>
-      <div class="chat-help">
-        <strong>Want the AI to write a draft?</strong>
+      <section id="chatHelpPanel" class="chat-help" aria-labelledby="chatHelpTitle">
+        <div class="chat-help-header">
+          <strong id="chatHelpTitle">Want the AI to write a draft?</strong>
+          <button id="chatHelpToggleBtn" class="chat-help-toggle" type="button" aria-expanded="true" aria-controls="chatHelpBody">Hide</button>
+        </div>
+        <div id="chatHelpBody" class="chat-help-body">
         <p>Tell the selected agent what to create. Start with “Write”, “Draft”, or “Create”.</p>
         <button id="useExamplePrompt" class="prompt-suggestion" type="button">Try: Draft a clever villain who is secretly protecting the city.</button>
-        <p>When you like its reply, choose <b>Add reply to this asset</b> to save it.</p>
-        <p>Script Writer syncs named characters and world notes. Selecting Reviewer opens a complete project review, including generated images.</p>
-      </div>
+        <p>Replies are saved automatically; use <b>Add a copy</b> when you want the same reply in another asset.</p>
+        <p>Script Writer syncs named characters, world notes, episodes, and storyboard plans. Reviewer checks the complete project.</p>
+        </div>
+      </section>
       <button id="reviewProjectBtn" class="primary review-project-btn" type="button" hidden title="Review all project writing and generated storyboard images">🔍 Review again &amp; preview</button>
       <div class="chat-options">
         <label for="providerSelect">AI Provider</label>
@@ -127,7 +135,7 @@
         </select>
         <button id="providerSettingsBtn" type="button">Settings</button>
       </div>
-      <div id="chatTranscript" class="chat-transcript"></div>
+      <div id="chatTranscript" class="chat-transcript" role="log" aria-live="polite" tabindex="0"></div>
       <textarea id="chatInput" class="chat-input" aria-label="Chat message" placeholder="Tell the agent what you want it to write..."></textarea>
       <div class="chat-actions">
         <button id="sendBtn" class="primary" title="Send your request to the selected agent">✦ Ask agent</button>

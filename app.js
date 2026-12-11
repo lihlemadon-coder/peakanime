@@ -374,6 +374,41 @@ function toggleProjectSidebar() {
   }
 }
 
+function setChatHelpCollapsed(collapsed, persist) {
+  const panel = document.getElementById("chatHelpPanel");
+  const toggle = document.getElementById("chatHelpToggleBtn");
+  if (!panel || !toggle) return;
+  panel.classList.toggle("collapsed", collapsed);
+  toggle.setAttribute("aria-expanded", String(!collapsed));
+  toggle.textContent = collapsed ? "Show" : "Hide";
+  toggle.title = collapsed ? "Show AI drafting help" : "Hide AI drafting help";
+  if (persist) {
+    try {
+      localStorage.setItem("sa_chat_help_collapsed", String(collapsed));
+    } catch (error) {
+      setStatus("The help panel could not be remembered, but this session will continue.", "error");
+    }
+  }
+}
+
+function initializeChatHelp() {
+  let collapsed = false;
+  try {
+    collapsed = localStorage.getItem("sa_chat_help_collapsed") === "true";
+  } catch (error) {
+    collapsed = false;
+  }
+  setChatHelpCollapsed(collapsed, false);
+}
+
+function openHeaderReview() {
+  setAppMode("pro", true);
+  setWorkspacePanel("assistant");
+  selectedAgentId = "reviewer";
+  renderAgents();
+  runProjectReview();
+}
+
 function wireEvents() {
   document.getElementById("sidebarToggleBtn").addEventListener("click", toggleProjectSidebar);
   document.getElementById("newProjectBtn").addEventListener("click", promptForProject);
@@ -437,6 +472,11 @@ function wireEvents() {
   document.getElementById("guidedModeBtn").addEventListener("click", () => setAppMode("guided", true));
   document.getElementById("proModeBtn").addEventListener("click", () => setAppMode("pro", true));
   document.getElementById("helpFocusBtn").addEventListener("click", openWelcomeDialog);
+  document.getElementById("headerReviewBtn").addEventListener("click", openHeaderReview);
+  document.getElementById("chatHelpToggleBtn").addEventListener("click", () => {
+    const panel = document.getElementById("chatHelpPanel");
+    setChatHelpCollapsed(!panel.classList.contains("collapsed"), true);
+  });
   document.getElementById("dismissWelcomeBtn").addEventListener("click", () => {
     document.getElementById("welcomeDialog").close();
   });
@@ -557,6 +597,7 @@ function bootApp() {
   loadState();
   wireEvents();
   initializeProviderPreference();
+  initializeChatHelp();
   renderAll();
   setAppMode(readModePreference(), false);
   setWorkspacePanel(getActiveAsset() ? "editor" : "library");
