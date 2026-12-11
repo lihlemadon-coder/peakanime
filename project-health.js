@@ -211,6 +211,9 @@ function renderHealth(project) {
   const checks = [];
   const assets = project.assets || {};
   const addCheck = (status, title, detail) => checks.push({ status, title, detail });
+  const continuityFindings = Array.isArray(project.continuityFindings) && project.continuityFindings.length
+    ? project.continuityFindings
+    : collectContinuityFindings(project);
   if (!String(project.seedIdea || "").trim()) addCheck("warning", "Core idea missing", "Generate or enter a project premise.");
   if (!assets.world.length) addCheck("warning", "World is empty", "World Smith has no setting notes to ground the story.");
   if (!assets.characters.length) addCheck("warning", "Characters are missing", "Character Forge should create at least a protagonist and an opposing force.");
@@ -230,6 +233,7 @@ function renderHealth(project) {
   const all = healthAssetEntries(project);
   const stale = all.filter(asset => asset.sourceAssetId && asset.updatedAt && all.some(source => source.id === asset.sourceAssetId && source.updatedAt && source.updatedAt > asset.updatedAt));
   if (stale.length) addCheck("warning", stale.length + " generated asset(s) may be stale", "A source asset changed after its dependent asset was generated.");
+  for (const finding of continuityFindings.slice(0, 8)) addCheck(finding.severity || "warning", finding.title, finding.detail);
   if (!checks.length) addCheck("good", "Project foundation looks healthy", "No missing or stale dependencies were detected.");
   const container = document.getElementById("healthChecks");
   container.replaceChildren();

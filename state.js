@@ -34,6 +34,69 @@ function refreshStoryMemory() {
   return storyMemory;
 }
 
+function collectContinuityFindings(project) {
+  if (!project || !project.assets) return [];
+  const findings = [];
+  const characters = Array.isArray(project.assets.characters) ? project.assets.characters : [];
+  const characterNames = new Map();
+  for (const character of characters) {
+    const key = String(character.title || "").trim().toLowerCase();
+    if (!key) continue;
+    if (characterNames.has(key)) {
+      findings.push({ severity: "warning", title: "Duplicate character name", detail: '"' + character.title + '" appears more than once.', assetId: character.id });
+    } else {
+      characterNames.set(key, character);
+    }
+  }
+  const relationshipTypes = new Set(["family", "ally", "enemy", "mentor"]);
+  for (const character of characters) {
+    for (const rawLine of String(character.body || "").split(/\r?\n/)) {
+      const line = rawLine.replace(/^[\s>*\-•]+/, "").replace(/\*\*/g, "");
+      const relationship = line.match(/\bREL\s*:\s*(.+?)\s*\|\s*([^|]+)\s*$/i);
+      if (!relationship) continue;
+      const targetName = relationship[1].trim().toLowerCase();
+      const type = relationship[2].trim().toLowerCase();
+      if (!characterNames.has(targetName)) {
+        findings.push({ severity: "warning", title: "Relationship target missing", detail: character.title + " refers to " + relationship[1].trim() + ", but that character does not exist.", assetId: character.id });
+      } else if (!relationshipTypes.has(type)) {
+        findings.push({ severity: "warning", title: "Unknown relationship type", detail: character.title + " uses relationship type " + type + ". Use family, ally, enemy, or mentor.", assetId: character.id });
+      } else if (targetName === character.title.trim().toLowerCase()) {
+        findings.push({ severity: "warning", title: "Self relationship", detail: character.title + " points a relationship back to itself.", assetId: character.id });
+      }
+    }
+  }
+  const assetsById = new Map();
+  for (const assets of Object.values(project.assets)) {
+    for (const asset of Array.isArray(assets) ? assets : []) assetsById.set(asset.id, asset);
+  }
+  for (const [section, assets] of Object.entries(project.assets)) {
+    for (const asset of Array.isArray(assets) ? assets : []) {
+      if (asset.sourceAssetId && !assetsById.has(asset.sourceAssetId)) {
+        findings.push({ severity: "warning", title: "Generated source missing", detail: asset.title + " points to an asset that no longer exists.", assetId: asset.id });
+      }
+      if (section === "storyboards") {
+        try {
+          const storyboard = JSON.parse(asset.body);
+          if (!Array.isArray(storyboard.panels) || storyboard.panels.length !== 6) {
+            findings.push({ severity: "warning", title: "Storyboard is incomplete", detail: asset.title + " should contain exactly six panels.", assetId: asset.id });
+          }
+          if (storyboard.sourceAssetId && !assetsById.has(storyboard.sourceAssetId)) {
+            findings.push({ severity: "warning", title: "Storyboard source missing", detail: asset.title + " refers to an episode that no longer exists.", assetId: asset.id });
+          }
+        } catch (error) {
+          findings.push({ severity: "warning", title: "Storyboard data is invalid", detail: asset.title + " cannot be read as storyboard data.", assetId: asset.id });
+        }
+      }
+    }
+  }
+  for (const image of Array.isArray(project.images) ? project.images : []) {
+    if (image.sourceAssetId && !assetsById.has(image.sourceAssetId)) {
+      findings.push({ severity: "warning", title: "Image source missing", detail: image.title + " points to an asset that no longer exists.", assetId: image.id });
+    }
+  }
+  return findings;
+}
+
 function uid(prefix) {
   return prefix + "-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
 }
@@ -60,6 +123,7 @@ function loadState() {
 
 function saveState() {
   refreshStoryMemory();
+  for (const project of state.projects) project.continuityFindings = collectContinuityFindings(project);
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     return true;
@@ -77,6 +141,7 @@ function ensureProjectSections(project) {
   }
   if (!Array.isArray(project.chatMessages)) project.chatMessages = [];
   if (!Array.isArray(project.images)) project.images = [];
+  if (!Array.isArray(project.continuityFindings)) project.continuityFindings = [];
 }
 
 function createProject(title) {
@@ -87,6 +152,7 @@ function createProject(title) {
     createdAt: new Date().toISOString(),
     chatMessages: [],
     images: [],
+    continuityFindings: [],
     assets: {
       storyBible: [],
       world: [],

@@ -412,12 +412,27 @@ function renderChat() {
   transcript.scrollTop = transcript.scrollHeight;
 }
 
+function renderContinuityNotice() {
+  const notice = document.getElementById("continuityNotice");
+  const project = getActiveProject();
+  if (!notice || !project) return;
+  const findings = Array.isArray(project.continuityFindings) && project.continuityFindings.length
+    ? project.continuityFindings
+    : collectContinuityFindings(project);
+  notice.hidden = !findings.length;
+  if (findings.length) {
+    notice.textContent = findings.length + " continuity warning(s). Open Project Health to inspect them.";
+    notice.title = findings.slice(0, 3).map(finding => finding.title + ": " + finding.detail).join("\n");
+  }
+}
+
 function renderAll() {
   renderProjects();
   renderAssetTree();
   renderEditor();
   renderAgents();
   renderChat();
+  renderContinuityNotice();
   if (typeof updateImageStudioAccess === "function") updateImageStudioAccess();
   const mapContainer = document.getElementById("mapContainer");
   if (!mapContainer.hidden) renderRelationshipMap(mapContainer);
@@ -427,6 +442,7 @@ function scheduleSave() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     saveState();
+    renderContinuityNotice();
     setStatus("Saved");
   }, 300);
 }
