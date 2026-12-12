@@ -51,13 +51,16 @@ function setWorkspacePanel(panel) {
 function setStatus(message, type) {
   const bar = document.getElementById("statusBar");
   const guidedStatus = document.getElementById("guidedStatus");
+  const quickCreateStatus = document.getElementById("quickCreateStatus");
   const indicator = document.getElementById("systemIndicator");
   const statusLabel = document.getElementById("systemStatusLabel");
   const isError = type === "error" || /^Error\b/.test(message);
   if (bar) bar.textContent = message;
   if (guidedStatus) guidedStatus.textContent = message;
+  if (quickCreateStatus) quickCreateStatus.textContent = message;
   if (bar) bar.classList.toggle("error", isError);
   if (guidedStatus) guidedStatus.classList.toggle("error", isError);
+  if (quickCreateStatus) quickCreateStatus.classList.toggle("error", isError);
   if (indicator && statusLabel) {
     const thinking = message === "Thinking..." || message === "Thinking";
     indicator.classList.toggle("thinking", thinking);
@@ -79,6 +82,7 @@ function friendlyErrorMessage(error, feature) {
   if (/Puter could not load|Puter is unavailable/i.test(message)) return "Puter did not load. Check your internet connection and try again.";
   if (/expected format|valid JSON|six panels/i.test(message)) return "The AI reply was incomplete. Try generating again with a more specific request.";
   if (feature === "guided") return "The starting story universe could not be completed. Check your AI provider and try again.";
+  if (feature === "quickCreate") return "Quick Create stopped before finishing. Your completed steps have been saved; check your provider and try again.";
   if (feature === "sync") return "The script is ready, but its character and world notes could not be synced. You can add them with Character Forge and World Smith.";
   if (feature === "review") return "The project review could not be completed. Check your AI provider and try again.";
   if (feature === "image") return "Puter could not draw this panel. Check your connection and try again.";

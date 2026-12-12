@@ -31,10 +31,45 @@
       <span aria-hidden="true">⌁</span><span class="header-health-label">Project Health</span>
     </button>
     <div class="mode-toggle" role="group" aria-label="Workspace mode">
-      <button id="guidedModeBtn" type="button" title="Use the guided three-step story setup">Beginner (Guided)</button>
-      <button id="proModeBtn" type="button" title="Open the full project workspace">Pro (Workspace)</button>
+      <button id="guidedModeBtn" type="button" title="Use the guided three-step story setup"><span class="mode-label-full">Beginner (Guided)</span><span class="mode-label-short">Guided</span></button>
+      <button id="quickModeBtn" type="button" title="Turn one idea into a story and six-panel image plan"><span class="mode-label-full">Quick Create</span><span class="mode-label-short">Quick</span></button>
+      <button id="proModeBtn" type="button" title="Open the full project workspace"><span class="mode-label-full">Pro (Workspace)</span><span class="mode-label-short">Pro</span></button>
     </div>
   </header>
+
+  <main id="quickCreateApp" class="guided-app quick-create-app" hidden>
+    <section class="guided-card quick-create-card">
+      <div class="guided-intro">
+        <span class="guided-kicker">STORY ARCHITECT · QUICK CREATE</span>
+        <h1>One idea. A whole story world.</h1>
+        <p>Get a setting, cast, central conflict, screenplay, and six-panel storyboard in one guided run.</p>
+      </div>
+      <section id="quickCreateStart" class="quick-create-start">
+        <label for="quickCreateIdea">What would you love to see come to life?</label>
+        <p class="step-hint">A sentence is enough. You can refine everything later in Pro.</p>
+        <textarea id="quickCreateIdea" class="guided-input" maxlength="4000" placeholder="A shy lighthouse keeper discovers that the stars are falling into the sea..."></textarea>
+        <p class="quick-create-cost">This run makes 4 AI writing requests. It creates image prompts, but does not generate images.</p>
+        <button id="quickCreateRunBtn" class="primary guided-generate" type="button" title="Generate the world, characters, conflict, screenplay, and storyboard from one idea">✦ Create my story</button>
+      </section>
+      <ol id="quickCreateProgress" class="quick-create-progress" aria-live="polite" hidden>
+        <li data-quick-phase="0">Build the world and story foundation</li>
+        <li data-quick-phase="1">Create the main cast</li>
+        <li data-quick-phase="2">Write the conflict and opening episode</li>
+        <li data-quick-phase="3">Plan six illustrated panels</li>
+      </ol>
+      <section id="quickCreateComplete" class="guided-complete quick-create-complete" hidden>
+        <span class="complete-mark" aria-hidden="true">✓</span>
+        <h2>Your story is ready for its first image.</h2>
+        <p>The complete story draft and six visual prompts are saved to this project. No images have been generated yet.</p>
+        <div class="quick-create-actions">
+          <button id="quickCreateImageBtn" class="primary" type="button">Continue to image generation</button>
+          <button id="quickCreateWorkspaceBtn" type="button">View story in Pro</button>
+          <button id="quickCreateAgainBtn" type="button">Create another</button>
+        </div>
+      </section>
+      <div id="quickCreateStatus" class="guided-status" role="status" aria-live="polite">Ready</div>
+    </section>
+  </main>
 
   <main id="guidedApp" class="guided-app" hidden>
     <section class="guided-card">

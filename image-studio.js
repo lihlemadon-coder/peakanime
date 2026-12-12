@@ -45,6 +45,24 @@ function getImageSourceEntries(project) {
       }
     }
   }
+  for (const storyboard of (project.assets.storyboards || [])) {
+    let data;
+    try {
+      data = JSON.parse(storyboard.body);
+    } catch (error) {
+      continue;
+    }
+    if (!Array.isArray(data.panels)) continue;
+    for (const [index, panel] of (data.panels || []).entries()) {
+      if (!panel || !String(panel.imagePrompt || "").trim()) continue;
+      entries.push({
+        id: storyboard.id + "-panel-" + index,
+        assetId: storyboard.id,
+        title: storyboard.title + " · Panel " + (index + 1),
+        body: panel.imagePrompt
+      });
+    }
+  }
   return entries;
 }
 
@@ -71,6 +89,7 @@ function renderSourceOptions() {
   const project = getActiveProject();
   const select = document.getElementById("imageSourceSelect");
   const current = select.value;
+  const requestedSource = new URLSearchParams(window.location.search).get("source");
   select.replaceChildren();
   for (const entry of getImageSourceEntries(project)) {
     const option = document.createElement("option");
@@ -78,7 +97,9 @@ function renderSourceOptions() {
     option.textContent = entry.title;
     select.appendChild(option);
   }
-  if (getImageSourceEntries(project).some(entry => entry.id === current)) select.value = current;
+  const entries = getImageSourceEntries(project);
+  if (entries.some(entry => entry.id === requestedSource)) select.value = requestedSource;
+  else if (entries.some(entry => entry.id === current)) select.value = current;
   if (!select.value && select.options.length) select.selectedIndex = 0;
   const source = getSelectedImageSource();
   const prompt = document.getElementById("imagePromptInput");
@@ -176,7 +197,7 @@ async function generateImage() {
       id: uid("image"),
       title: sourceEntry ? sourceEntry.title + " image" : "Story image",
       prompt,
-      sourceAssetId: sourceEntry && sourceEntry.id !== "seed" ? sourceEntry.id : null,
+      sourceAssetId: sourceEntry && sourceEntry.id !== "seed" ? sourceEntry.assetId || sourceEntry.id : null,
       src: source,
       createdAt: new Date().toISOString()
     });

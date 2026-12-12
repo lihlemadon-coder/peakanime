@@ -13,10 +13,10 @@ The first visit opens a short **Current State** guide; use **Help / Focus** in t
 ## Run and try the app
 
 1. Double-click `index.html` to open the app in a current browser. No install or build step is required.
-2. Choose **Beginner (Guided)** to answer the three story setup questions, or choose **Pro (Workspace)** to go straight to the library and editor.
+2. Choose **Quick Create** to turn one idea into a world, cast, conflict, opening screenplay, and six-panel image plan in four AI writing requests. It stops before image generation and can open Image Studio with the first panel prompt selected. Choose **Beginner (Guided)** for the three-step story setup, or **Pro (Workspace)** for the full library and editor.
 3. On a phone-sized screen, use **Library** to add/select an asset, **Write** to edit it, and **Agent** to draft a reply. Changes autosave in that browser.
 4. To see the phone layout on a computer, narrow the browser window below 700 pixels or use the browser's device/mobile preview.
-5. Once the project has an idea or another written asset, open **Image Studio** from the header to generate and save anime-style visuals with Puter.
+5. Once the project has an idea or another written asset, open **Image Studio** from the header (or continue directly from Quick Create) to generate and save anime-style visuals with Puter.
 6. Open **Project Health** to inspect the read-only dependency graph and see missing or stale story components.
 
 The app is static and has no backend. The repository's GitHub Actions workflow preserves ComicForge SA and publishes this app at `https://lihlemadon-coder.github.io/ComicForge-SA/vs/story-architect/`.

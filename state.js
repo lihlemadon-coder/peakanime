@@ -40,6 +40,7 @@ function collectContinuityFindings(project) {
   const characters = Array.isArray(project.assets.characters) ? project.assets.characters : [];
   const characterNames = new Map();
   for (const character of characters) {
+    if (!character || typeof character !== "object") continue;
     const key = String(character.title || "").trim().toLowerCase();
     if (!key) continue;
     if (characterNames.has(key)) {
@@ -50,6 +51,7 @@ function collectContinuityFindings(project) {
   }
   const relationshipTypes = new Set(["family", "ally", "enemy", "mentor"]);
   for (const character of characters) {
+    if (!character || typeof character !== "object") continue;
     for (const rawLine of String(character.body || "").split(/\r?\n/)) {
       const line = rawLine.replace(/^[\s>*\-•]+/, "").replace(/\*\*/g, "");
       const relationship = line.match(/\bREL\s*:\s*(.+?)\s*\|\s*([^|]+)\s*$/i);
@@ -67,10 +69,13 @@ function collectContinuityFindings(project) {
   }
   const assetsById = new Map();
   for (const assets of Object.values(project.assets)) {
-    for (const asset of Array.isArray(assets) ? assets : []) assetsById.set(asset.id, asset);
+    for (const asset of Array.isArray(assets) ? assets : []) {
+      if (asset && typeof asset === "object" && asset.id) assetsById.set(asset.id, asset);
+    }
   }
   for (const [section, assets] of Object.entries(project.assets)) {
     for (const asset of Array.isArray(assets) ? assets : []) {
+      if (!asset || typeof asset !== "object") continue;
       if (asset.sourceAssetId && !assetsById.has(asset.sourceAssetId)) {
         findings.push({ severity: "warning", title: "Generated source missing", detail: asset.title + " points to an asset that no longer exists.", assetId: asset.id });
       }
@@ -90,6 +95,7 @@ function collectContinuityFindings(project) {
     }
   }
   for (const image of Array.isArray(project.images) ? project.images : []) {
+    if (!image || typeof image !== "object") continue;
     if (image.sourceAssetId && !assetsById.has(image.sourceAssetId)) {
       findings.push({ severity: "warning", title: "Image source missing", detail: image.title + " points to an asset that no longer exists.", assetId: image.id });
     }
@@ -122,8 +128,11 @@ function loadState() {
 }
 
 function saveState() {
+  for (const project of state.projects) {
+    ensureProjectSections(project);
+    project.continuityFindings = collectContinuityFindings(project);
+  }
   refreshStoryMemory();
-  for (const project of state.projects) project.continuityFindings = collectContinuityFindings(project);
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     return true;
@@ -139,11 +148,29 @@ function ensureProjectSections(project) {
   for (const section of ASSET_SECTIONS) {
     if (!Array.isArray(project.assets[section])) project.assets[section] = [];
   }
+  for (const [section, assets] of Object.entries(project.assets)) {
+    if (!Array.isArray(assets)) continue;
+    const normalizedAssets = [];
+    for (const asset of assets) {
+      if (!asset || typeof asset !== "object") continue;
+      if (typeof asset.id !== "string" || !asset.id) asset.id = uid("asset");
+      if (typeof asset.title !== "string") asset.title = "Untitled " + (section === "characters" ? "Character" : "Asset");
+      if (typeof asset.body !== "string") asset.body = "";
+      if (typeof asset.updatedAt !== "string") asset.updatedAt = new Date().toISOString();
+      normalizedAssets.push(asset);
+    }
+    project.assets[section] = normalizedAssets;
+  }
   if (!Array.isArray(project.chatMessages)) project.chatMessages = [];
+  else project.chatMessages = project.chatMessages.filter(message => message && typeof message === "object");
   if (!Array.isArray(project.images)) project.images = [];
+  else project.images = project.images.filter(image => image && typeof image === "object");
   if (!Array.isArray(project.continuityFindings)) project.continuityFindings = [];
+  else project.continuityFindings = project.continuityFindings.filter(finding => finding && typeof finding === "object");
   if (!Array.isArray(project.continuityReviews)) project.continuityReviews = [];
+  else project.continuityReviews = project.continuityReviews.filter(review => review && typeof review === "object");
   if (!Array.isArray(project.pendingChanges)) project.pendingChanges = [];
+  else project.pendingChanges = project.pendingChanges.filter(change => change && typeof change === "object");
 }
 
 function createProject(title) {

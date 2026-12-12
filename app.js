@@ -1,29 +1,57 @@
 var appMode = "guided";
 let guidedGenerating = false;
+let quickCreateGenerating = false;
+let quickCreateStoryboardId = null;
+let quickCreateProjectId = null;
+let quickCreateSaved = true;
 
 function readModePreference() {
   try {
-    return localStorage.getItem("sa_mode") === "pro" ? "pro" : "guided";
+    const savedMode = localStorage.getItem("sa_mode");
+    return ["guided", "quick", "pro"].includes(savedMode) ? savedMode : "guided";
   } catch (error) {
     return "guided";
   }
 }
 
 function setAppMode(mode, persist) {
-  appMode = mode === "pro" ? "pro" : "guided";
+  appMode = ["guided", "quick", "pro"].includes(mode) ? mode : "guided";
   document.body.dataset.mode = appMode;
   document.getElementById("appShell").setAttribute("aria-hidden", String(appMode !== "pro"));
   document.getElementById("mobileWorkspaceNav").setAttribute("aria-hidden", String(appMode !== "pro"));
   document.getElementById("guidedApp").hidden = appMode !== "guided";
+  document.getElementById("quickCreateApp").hidden = appMode !== "quick";
   document.getElementById("guidedModeBtn").setAttribute("aria-pressed", String(appMode === "guided"));
+  document.getElementById("quickModeBtn").setAttribute("aria-pressed", String(appMode === "quick"));
   document.getElementById("proModeBtn").setAttribute("aria-pressed", String(appMode === "pro"));
   if (appMode === "guided") hydrateGuidedDraft();
+  if (appMode === "quick") hydrateQuickCreateDraft();
   if (persist) {
     try {
       localStorage.setItem("sa_mode", appMode);
     } catch (error) {
       setStatus("Workspace mode could not be remembered, but this session will continue.", "error");
     }
+  }
+}
+
+function hydrateQuickCreateDraft() {
+  const project = getActiveProject();
+  if (!project) return;
+  const input = document.getElementById("quickCreateIdea");
+  if (quickCreateProjectId !== project.id) {
+    quickCreateProjectId = project.id;
+    quickCreateStoryboardId = null;
+    input.value = project.seedIdea || "";
+    document.getElementById("quickCreateStart").hidden = false;
+    document.getElementById("quickCreateProgress").hidden = true;
+    document.getElementById("quickCreateComplete").hidden = true;
+    for (const item of document.getElementById("quickCreateProgress").children) {
+      item.classList.remove("active", "done");
+      item.removeAttribute("aria-current");
+    }
+    const imageButton = document.getElementById("quickCreateImageBtn");
+    imageButton.disabled = false;
   }
 }
 
@@ -341,6 +369,221 @@ async function generateGuidedUniverse() {
   }
 }
 
+function upsertQuickCreateAsset(project, section, key, title, body, sourceAssetId, generatedBy) {
+  let asset = project.assets[section].find(item => item.quickCreateKey === key);
+  if (!asset) {
+    asset = { id: uid("asset"), title, body: "", updatedAt: new Date().toISOString() };
+    project.assets[section].push(asset);
+  }
+  asset.title = title;
+  asset.body = body;
+  asset.sourceAssetId = sourceAssetId || null;
+  asset.generatedBy = generatedBy;
+  asset.quickCreateKey = key;
+  asset.updatedAt = new Date().toISOString();
+  return asset;
+}
+
+function saveQuickCreateProgress(project) {
+  if (state.activeProjectId !== project.id) {
+    throw new Error("The active project changed before Quick Create could save its results.");
+  }
+  const saved = saveState();
+  quickCreateSaved = saved;
+  renderAll();
+  return saved;
+}
+
+function setQuickCreatePhase(activePhase) {
+  const progress = document.getElementById("quickCreateProgress");
+  progress.hidden = false;
+  for (const [index, item] of Array.from(progress.children).entries()) {
+    item.classList.toggle("active", index === activePhase);
+    item.classList.toggle("done", index < activePhase);
+    if (index === activePhase) item.setAttribute("aria-current", "step");
+    else item.removeAttribute("aria-current");
+  }
+}
+
+async function generateQuickCreateStory() {
+  if (quickCreateGenerating) return;
+  const input = document.getElementById("quickCreateIdea");
+  const original = input.value.trim();
+  const button = document.getElementById("quickCreateRunBtn");
+  if (!original) {
+    setStatus("Add an idea before creating your story.");
+    input.focus();
+    return;
+  }
+
+  const project = getActiveProject();
+  if (!project) {
+    setStatus("Create or select a project before starting Quick Create.", "error");
+    return;
+  }
+  quickCreateGenerating = true;
+  quickCreateProjectId = project.id;
+  button.disabled = true;
+  button.textContent = "Creating your story...";
+  document.getElementById("quickCreateStart").hidden = true;
+  document.getElementById("quickCreateComplete").hidden = true;
+  const progress = document.getElementById("quickCreateProgress");
+  progress.hidden = false;
+  for (const item of progress.children) {
+    item.classList.remove("active", "done");
+    item.removeAttribute("aria-current");
+  }
+  project.seedIdea = original;
+
+  try {
+    quickCreateSaved = saveState();
+    setQuickCreatePhase(0);
+    setStatus("Creating the story foundation and world...");
+    const worldResult = await callAI("worldSmith", [
+      "Turn the user's idea into a vivid but concise story foundation and setting.",
+      "Return only JSON: {\"foundation\":\"premise, tone, and central story promise\",\"world\":\"setting, culture, and only the rules needed for this story\"}.",
+      "Idea: " + original
+    ].join("\n\n"));
+    const worldDraft = parseStructuredReply(worldResult.text);
+    if (!isNonEmptyText(worldDraft.foundation) || !isNonEmptyText(worldDraft.world)) {
+      throw new Error("The world reply was not in the expected format.");
+    }
+    if (state.activeProjectId !== project.id) throw new Error("The active project changed during Quick Create.");
+    const foundation = upsertQuickCreateAsset(project, "storyBible", "foundation", "Quick Create: Story Foundation",
+      "## Original idea\n" + original + "\n\n## Story foundation\n" + worldDraft.foundation,
+      null, "worldSmith");
+    upsertQuickCreateAsset(project, "world", "world", "Quick Create: World", worldDraft.world,
+      foundation.id, "worldSmith");
+    saveQuickCreateProgress(project);
+
+    setQuickCreatePhase(1);
+    setStatus("Creating the main characters...");
+    const existingNames = project.assets.characters
+      .filter(character => !character.quickCreateKey)
+      .map(character => character.title).join(", ") || "none";
+    const characterResult = await callAI("characterForge", [
+      "Create exactly three memorable characters: a protagonist, a supporting character, and an antagonist. Each needs a name, story role, visual appearance, goal, personality, flaw, and connection to the premise.",
+      "Return only JSON: {\"characters\":[{\"name\":\"...\",\"profile\":\"...\"}]}.",
+      "Avoid these existing character names: " + existingNames,
+      "Idea: " + original,
+      "Story foundation: " + worldDraft.foundation,
+      "World: " + worldDraft.world
+    ].join("\n\n"));
+    const characters = validateCharacterDrafts(parseStructuredReply(characterResult.text), 3, 3);
+    const existingCharacterNames = new Set(project.assets.characters
+      .filter(character => !character.quickCreateKey)
+      .map(character => String(character.title || "").trim().toLowerCase()));
+    const generatedCharacterNames = characters.map(character => character.name.trim().toLowerCase());
+    if (new Set(generatedCharacterNames).size !== generatedCharacterNames.length ||
+        generatedCharacterNames.some(name => existingCharacterNames.has(name))) {
+      throw new Error("The character reply repeated a name from this story or project.");
+    }
+    if (state.activeProjectId !== project.id) throw new Error("The active project changed during Quick Create.");
+    characters.forEach((character, index) => {
+      upsertQuickCreateAsset(project, "characters", "character-" + index,
+        "Quick Create: " + character.name.trim(), character.profile.trim(), foundation.id, "characterForge");
+    });
+    saveQuickCreateProgress(project);
+
+    setQuickCreatePhase(2);
+    setStatus("Writing the central conflict and opening episode...");
+    const plotResult = await callAI("plotArchitect", [
+      "Create a compelling central conflict and a short opening-episode screenplay for this story.",
+      "The screenplay should have a title and 3-5 concise scenes, use INT./EXT. scene headings, present-tense action, and CHARACTER NAMES before dialogue. Make the conflict visible and end on a clear hook.",
+      "Return only JSON: {\"conflict\":\"central conflict and stakes\",\"episodeTitle\":\"...\",\"screenplay\":\"formatted screenplay\"}.",
+      "Idea: " + original,
+      "Foundation: " + worldDraft.foundation,
+      "World: " + worldDraft.world,
+      "Characters: " + characters.map(character => character.name + ": " + character.profile).join("\n")
+    ].join("\n\n"));
+    const plotDraft = parseStructuredReply(plotResult.text);
+    if (!isNonEmptyText(plotDraft.conflict) || !isNonEmptyText(plotDraft.episodeTitle) ||
+        !isNonEmptyText(plotDraft.screenplay)) {
+      throw new Error("The episode reply was not in the expected format.");
+    }
+    if (state.activeProjectId !== project.id) throw new Error("The active project changed during Quick Create.");
+    upsertQuickCreateAsset(project, "storyBible", "conflict", "Quick Create: Main Conflict",
+      plotDraft.conflict.trim(), foundation.id, "plotArchitect");
+    const episode = upsertQuickCreateAsset(project, "episodes", "episode", "Quick Create: " + plotDraft.episodeTitle.trim(),
+      plotDraft.screenplay.trim(), foundation.id, "plotArchitect");
+    saveQuickCreateProgress(project);
+
+    setQuickCreatePhase(3);
+    setStatus("Turning the episode into six image-ready panels...");
+    const storyboardResult = await callAI("scriptWriter", [
+      "Convert this screenplay into exactly six sequential comic storyboard panels.",
+      "Return only JSON: {\"panels\":[{\"visualDescription\":\"...\",\"dialogue\":\"...\",\"imagePrompt\":\"...\"}]}.",
+      "Every panel needs a clear composition and a vivid standalone image prompt. Keep dialogue faithful to the screenplay. Use an empty string when a panel has no dialogue.",
+      "Screenplay title: " + episode.title,
+      "Screenplay:\n" + episode.body.slice(0, 18000)
+    ].join("\n\n"));
+    const panels = validateStoryboardReply(parseStructuredReply(storyboardResult.text));
+    if (state.activeProjectId !== project.id) throw new Error("The active project changed during Quick Create.");
+    const existingStoryboard = project.assets.storyboards.find(asset => asset.quickCreateKey === "storyboard");
+    if (existingStoryboard) {
+      try {
+        const oldPanels = JSON.parse(existingStoryboard.body).panels || [];
+        panels.forEach((panel, index) => {
+          if (oldPanels[index] && oldPanels[index].imageSrc) panel.imageSrc = oldPanels[index].imageSrc;
+        });
+      } catch (error) {
+        console.warn("Previous Quick Create storyboard images could not be retained.", error);
+      }
+    }
+    const storyboardData = {
+      sourceTitle: episode.title,
+      sourceAssetId: episode.id,
+      panels
+    };
+    const storyboard = upsertQuickCreateAsset(project, "storyboards", "storyboard",
+      "Quick Create: " + plotDraft.episodeTitle.trim() + " Storyboard",
+      JSON.stringify(storyboardData, null, 2), episode.id, "scriptWriter");
+    quickCreateStoryboardId = storyboard.id;
+    state.activeAssetId = storyboard.id;
+    saveQuickCreateProgress(project);
+    setQuickCreatePhase(4);
+    document.getElementById("quickCreateComplete").hidden = false;
+    const imageButton = document.getElementById("quickCreateImageBtn");
+    imageButton.disabled = !quickCreateSaved;
+    imageButton.title = quickCreateSaved
+      ? "Open Image Studio with the first storyboard panel selected"
+      : "Image Studio cannot load this project until it has been saved";
+    setStatus(quickCreateSaved
+      ? "Your story and six image prompts are ready. No images have been generated."
+      : "Your story is ready for this session, but browser storage is full. Export a backup before leaving.", quickCreateSaved ? undefined : "error");
+  } catch (error) {
+    console.error("Quick Create failed.", error);
+    document.getElementById("quickCreateStart").hidden = false;
+    setStatus(friendlyErrorMessage(error, "quickCreate"), "error");
+  } finally {
+    quickCreateGenerating = false;
+    button.disabled = false;
+    button.textContent = "✦ Create my story";
+  }
+}
+
+function openQuickCreateStoryboard() {
+  if (quickCreateStoryboardId) state.activeAssetId = quickCreateStoryboardId;
+  renderAll();
+  setWorkspacePanel("editor");
+  setAppMode("pro", true);
+  setStatus("Your Quick Create storyboard is ready to review.");
+}
+
+function resetQuickCreate() {
+  document.getElementById("quickCreateIdea").value = "";
+  document.getElementById("quickCreateStart").hidden = false;
+  document.getElementById("quickCreateProgress").hidden = true;
+  document.getElementById("quickCreateComplete").hidden = true;
+  for (const item of document.getElementById("quickCreateProgress").children) {
+    item.classList.remove("active", "done");
+    item.removeAttribute("aria-current");
+  }
+  setStatus("Ready");
+  quickCreateStoryboardId = null;
+  document.getElementById("quickCreateIdea").focus();
+}
+
 function enterProWorkspace() {
   const project = getActiveProject();
   if (!project) return;
@@ -524,6 +767,7 @@ function wireEvents() {
   document.getElementById("relBtn").addEventListener("click", insertRelationshipPrefix);
   document.getElementById("formatChatLogBtn").addEventListener("click", renderChatLogPreview);
   document.getElementById("guidedModeBtn").addEventListener("click", () => setAppMode("guided", true));
+  document.getElementById("quickModeBtn").addEventListener("click", () => setAppMode("quick", true));
   document.getElementById("proModeBtn").addEventListener("click", () => setAppMode("pro", true));
   document.getElementById("helpFocusBtn").addEventListener("click", openWelcomeDialog);
   document.getElementById("headerReviewBtn").addEventListener("click", openHeaderReview);
@@ -565,6 +809,15 @@ function wireEvents() {
     button.addEventListener("click", () => setWorkspacePanel(button.dataset.workspacePanel));
   }
   document.getElementById("generateStep1").addEventListener("click", generateGuidedUniverse);
+  document.getElementById("quickCreateRunBtn").addEventListener("click", generateQuickCreateStory);
+  document.getElementById("quickCreateImageBtn").addEventListener("click", () => {
+    if (projectHasImageSourceData(getActiveProject()) && quickCreateStoryboardId) {
+      window.location.href = "image-studio.html?source=" +
+        encodeURIComponent(quickCreateStoryboardId + "-panel-0");
+    }
+  });
+  document.getElementById("quickCreateWorkspaceBtn").addEventListener("click", openQuickCreateStoryboard);
+  document.getElementById("quickCreateAgainBtn").addEventListener("click", resetQuickCreate);
   document.getElementById("addGuidedCharacterBtn").addEventListener("click", addGuidedCharacterSlot);
   document.getElementById("saveGuidedCharactersBtn").addEventListener("click", saveGuidedCharacters);
   document.getElementById("saveGuidedConflictBtn").addEventListener("click", saveGuidedConflict);
