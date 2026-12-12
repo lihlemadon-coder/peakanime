@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Story Studio · Peak Anime</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://js.puter.com/v2/"></script>
+</head>
+<body>
+  <header class="top-header">
+    <a class="header-brand" href="index.html" title="Return to Peak Anime home">Peak Anime</a>
+    <div id="systemIndicator" class="system-indicator ready" role="status" aria-live="polite">
+      <span class="system-dot"></span>
+      <span id="systemStatusLabel">System Ready</span>
+    </div>
+    <button id="sidebarToggleBtn" class="sidebar-toggle" type="button" aria-controls="appShell" aria-expanded="true" title="Collapse the project sidebar">
+      <span aria-hidden="true">☰</span><span class="sidebar-toggle-label">Sidebar</span>
+    </button>
+    <button id="helpFocusBtn" class="header-help" type="button" title="Open the app guide and story-building suggestions" aria-haspopup="dialog">
+      <span class="help-icon" aria-hidden="true">?</span>
+      <span class="help-button-label">Help / Focus</span>
+    </button>
+    <button id="headerReviewBtn" class="header-review" type="button" title="Review all project writing and generated images">
+      <span aria-hidden="true">🔍</span><span class="header-review-label">Reviewer</span>
+    </button>
+    <button id="imageStudioBtn" class="header-image" type="button" disabled title="Add a story idea or asset before opening Image Studio">
+      <span aria-hidden="true">🖼</span><span class="header-image-label">Image Studio</span>
+    </button>
+    <button id="healthBtn" class="header-health" type="button" disabled title="Add a story idea or asset before opening Project Health">
+      <span aria-hidden="true">⌁</span><span class="header-health-label">Project Health</span>
+    </button>
+    <div class="mode-toggle" role="group" aria-label="Workspace mode">
+      <button id="guidedModeBtn" type="button" title="Use the guided three-step story setup"><span class="mode-label-full">Beginner (Guided)</span><span class="mode-label-short">Guided</span></button>
+      <button id="quickModeBtn" type="button" title="Turn one idea into a story and six-panel image plan"><span class="mode-label-full">Quick Create</span><span class="mode-label-short">Quick</span></button>
+      <button id="proModeBtn" type="button" title="Open the full project workspace"><span class="mode-label-full">Pro (Workspace)</span><span class="mode-label-short">Pro</span></button>
+    </div>
+  </header>
+
+  <main id="quickCreateApp" class="guided-app quick-create-app" hidden>
+    <section class="guided-card quick-create-card">
+      <div class="guided-intro">
+        <span class="guided-kicker">STORY ARCHITECT · QUICK CREATE</span>
+        <h1>One idea. A whole story world.</h1>
+        <p>Get a setting, cast, central conflict, screenplay, and six-panel storyboard in one guided run.</p>
+      </div>
+      <section id="quickCreateStart" class="quick-create-start">
+        <label for="quickCreateIdea">What would you love to see come to life?</label>
+        <p class="step-hint">A sentence is enough. You can refine everything later in Pro.</p>
+        <textarea id="quickCreateIdea" class="guided-input" maxlength="4000" placeholder="A shy lighthouse keeper discovers that the stars are falling into the sea..."></textarea>
+        <p class="quick-create-cost">This run makes 4 AI writing requests. It creates image prompts, but does not generate images.</p>
+        <button id="quickCreateRunBtn" class="primary guided-generate" type="button" title="Generate the world, characters, conflict, screenplay, and storyboard from one idea">✦ Create my story</button>
+      </section>
+      <ol id="quickCreateProgress" class="quick-create-progress" aria-live="polite" hidden>
+        <li data-quick-phase="0">Build the world and story foundation</li>
+        <li data-quick-phase="1">Create the main cast</li>
+        <li data-quick-phase="2">Write the conflict and opening episode</li>
+        <li data-quick-phase="3">Plan six illustrated panels</li>
+      </ol>
+      <section id="quickCreateComplete" class="guided-complete quick-create-complete" hidden>
+        <span class="complete-mark" aria-hidden="true">✓</span>
+        <h2>Your story is ready for its first image.</h2>
+        <p>The complete story draft and six visual prompts are saved to this project. No images have been generated yet.</p>
+        <div class="quick-create-actions">
+          <button id="quickCreateImageBtn" class="primary" type="button">Continue to image generation</button>
+          <button id="quickCreateWorkspaceBtn" type="button">View story in Pro</button>
+          <button id="quickCreateAgainBtn" type="button">Create another</button>
+        </div>
+      </section>
+      <div id="quickCreateStatus" class="guided-status" role="status" aria-live="polite">Ready</div>
+    </section>
+  </main>
+
+  <main id="guidedApp" class="guided-app" hidden>
+    <section class="guided-card">
+      <div class="guided-intro">
+        <span class="guided-kicker">STORY ARCHITECT · GUIDED</span>
+        <h1>Let’s build your story universe.</h1>
+        <p>Answer a few questions. Your ideas and the expanded story notes will be saved as you go.</p>
+      </div>
+      <div class="guided-progress" aria-label="Story setup progress">
+        <span class="progress-step active" data-progress-step="1">Idea</span>
+        <span class="progress-line"></span>
+        <span class="progress-step" data-progress-step="2">Character</span>
+        <span class="progress-line"></span>
+        <span class="progress-step" data-progress-step="3">Conflict</span>
+      </div>
+      <div id="guidedHistory" class="guided-history" aria-live="polite"></div>
+      <section id="guidedStep1" class="guided-step active">
+        <label for="guidedIdea"><span class="step-number">01</span> What is your core idea?</label>
+        <p class="step-hint">A sentence or two is plenty. What kind of story do you want to tell?</p>
+        <textarea id="guidedIdea" class="guided-input" placeholder="A young cartographer discovers that the maps are changing the world..."></textarea>
+        <button id="generateStep1" class="primary guided-generate" type="button" title="Have World Smith, Character Forge, and Plot Architect build your starting universe">✦ Generate my story universe</button>
+      </section>
+      <section id="guidedStep2" class="guided-step" hidden>
+        <label><span class="step-number">02</span> Your characters</label>
+        <p class="step-hint">Character Forge has filled these slots from your idea. Add details or create more characters before continuing.</p>
+        <div id="guidedCharacterSlots" class="guided-character-slots"></div>
+        <button id="addGuidedCharacterBtn" class="guided-add-character" type="button" title="Add another character slot">＋ Add another character</button>
+        <button id="saveGuidedCharactersBtn" class="primary guided-generate" type="button" title="Save character changes and continue to the story conflict">Save characters &amp; continue</button>
+      </section>
+      <section id="guidedStep3" class="guided-step" hidden>
+        <label for="guidedConflict"><span class="step-number">03</span> Your story conflict</label>
+        <p class="step-hint">Plot Architect has created a conflict from your idea and characters. Refine it or keep the draft.</p>
+        <textarea id="guidedConflict" class="guided-input" placeholder="A central conflict will appear here after your idea is generated..."></textarea>
+        <button id="saveGuidedConflictBtn" class="primary guided-generate" type="button" title="Save the conflict and finish guided setup">Save conflict &amp; finish</button>
+      </section>
+      <section id="guidedComplete" class="guided-complete" hidden>
+        <span class="complete-mark" aria-hidden="true">✓</span>
+        <h2>Your story universe has a beginning.</h2>
+        <p>Your world, characters, and conflict are saved in your project.</p>
+        <button id="enterProBtn" class="primary guided-generate" type="button" title="Open your saved story assets">Open my Story Bible</button>
+      </section>
+      <div id="guidedStatus" class="guided-status" role="status">Ready</div>
+    </section>
+  </main>
+
+  <div id="appShell" class="app-shell" aria-hidden="true">
+    <aside class="left-panel panel">
+      <div class="brand">Story Architect</div>
+      <button id="newProjectBtn" class="primary" title="Create a separate story project">＋ New Project</button>
+      <select id="projectSelect" class="project-select" aria-label="Current project"></select>
+      <textarea id="seedIdea" class="seed-idea" aria-label="Project seed idea" placeholder="Seed idea"></textarea>
+      <p class="sidebar-hint">Choose a section below. The + button adds an item to that section.</p>
+      <nav id="assetTree" class="asset-tree"></nav>
+      <footer class="sidebar-footer">
+        <div class="json-actions">
+          <button id="downloadJsonBtn" title="Download a backup of every asset in this project">↓ Export</button>
+          <label class="import-label" title="Restore a project backup">↑ Import<input id="importJsonInput" type="file" accept=".json,application/json"></label>
+          <button id="deleteProjectBtn" title="Permanently remove this project from this browser">× Delete</button>
+        </div>
+      </footer>
+    </aside>
+
+    <main class="center-panel panel">
+      <input id="assetTitle" class="asset-title" aria-label="Asset title" placeholder="Asset name">
+      <div class="toolbar">
+        <button id="mapBtn" aria-expanded="false" title="Show or hide links between your character assets">◎ Relationship map</button>
+        <button id="downloadMdBtn" title="Download the selected asset as a Markdown file">↓ Download .md</button>
+        <button id="deleteAssetBtn" title="Remove the selected asset after confirmation">× Delete asset</button>
+        <button id="relBtn" disabled title="Insert a relationship line that appears on the character map">↗ Add REL link</button>
+        <button id="formatChatLogBtn" disabled title="Preview Name: message lines as a transcript">▤ Preview chat log</button>
+        <button id="convertToComicBtn" hidden title="Turn this screenplay into six illustrated comic panels">▦ Convert to Comic Panels</button>
+        <button id="buildScenePacketBtn" hidden title="Bundle this episode into cast, location, conflict, fight, prop, and storyboard notes">▤ Build Scene Packet</button>
+        <button id="regenerateConnectedBtn" hidden title="Regenerate downstream assets affected by this asset">↻ Regenerate connected</button>
+      </div>
+      <div id="editorHelp" class="editor-help">Select an asset on the left, or use a section’s + button. Ask an agent on the right to draft content for you.</div>
+      <div id="continuityNotice" class="continuity-notice" hidden role="status" aria-live="polite"></div>
+      <textarea id="assetBody" class="asset-body" aria-label="Asset body" placeholder="Write or paste story material..."></textarea>
+      <div id="storyboardContainer" class="storyboard-container" hidden aria-live="polite"></div>
+      <div id="mapContainer" class="map-container" hidden></div>
+      <div id="transcriptPreview" class="transcript-preview" hidden></div>
+      <div id="statusBar" class="status-bar" role="status" aria-live="polite">Ready</div>
+    </main>
+
+    <aside class="right-panel panel">
+      <select id="agentSelect" class="agent-select" aria-label="AI agent"></select>
+      <section id="chatHelpPanel" class="chat-help" aria-labelledby="chatHelpTitle">
+        <div class="chat-help-header">
+          <strong id="chatHelpTitle">Want the AI to write a draft?</strong>
+          <button id="chatHelpToggleBtn" class="chat-help-toggle" type="button" aria-expanded="true" aria-controls="chatHelpBody">Hide</button>
+        </div>
+        <div id="chatHelpBody" class="chat-help-body">
+        <p>Tell the selected agent what to create. Start with “Write”, “Draft”, or “Create”.</p>
+        <button id="useExamplePrompt" class="prompt-suggestion" type="button">Try: Draft a clever villain who is secretly protecting the city.</button>
+        <p>Replies are saved automatically; use <b>Add a copy</b> when you want the same reply in another asset.</p>
+        <p>Script Writer syncs named characters, world notes, episodes, and storyboard plans. Reviewer checks the complete project.</p>
+        </div>
+      </section>
+      <section id="approvalQueue" class="approval-queue" hidden aria-labelledby="approvalQueueTitle">
+        <div class="approval-queue-header">
+          <strong id="approvalQueueTitle">Changes waiting for approval</strong>
+          <span id="approvalQueueCount"></span>
+        </div>
+        <div id="approvalQueueList"></div>
+      </section>
+      <button id="reviewProjectBtn" class="primary review-project-btn" type="button" hidden title="Review all project writing and generated storyboard images">🔍 Review again &amp; preview</button>
+      <div class="chat-options">
+        <label for="providerSelect">AI Provider</label>
+        <select id="providerSelect" aria-label="AI Provider">
+          <option value="puter" selected>Puter (Default)</option>
+          <option value="groq">Groq</option>
+          <option value="openrouter">OpenRouter</option>
+          <option value="mistral">Mistral</option>
+          <option value="aion">Aion Labs</option>
+        </select>
+        <button id="providerSettingsBtn" type="button">Settings</button>
+      </div>
+      <div class="automation-option">
+        <label for="automationMode">Agent updates</label>
+        <select id="automationMode" aria-label="Agent update mode">
+          <option value="auto">Auto-save connected changes</option>
+          <option value="review">Review changes before saving</option>
+        </select>
+      </div>
+      <div id="chatTranscript" class="chat-transcript" role="log" aria-live="polite" tabindex="0"></div>
+      <textarea id="chatInput" class="chat-input" aria-label="Chat message" placeholder="Tell the agent what you want it to write..."></textarea>
+      <div class="chat-actions">
+        <button id="sendBtn" class="primary" title="Send your request to the selected agent">✦ Ask agent</button>
+        <button id="copyPromptBtn" title="Copy the agent instructions and relevant Story Bible context">▣ Copy prompt</button>
+      </div>
+      <a class="puter-credit" href="https://developer.puter.com/" target="_blank" rel="noopener noreferrer">AI images by Puter</a>
+    </aside>
+  </div>
+
+  <nav id="mobileWorkspaceNav" class="mobile-workspace-nav" aria-label="Workspace sections" aria-hidden="true">
+    <button type="button" data-workspace-panel="library" aria-pressed="true">Library</button>
+    <button type="button" data-workspace-panel="editor" aria-pressed="false">Write</button>
+    <button type="button" data-workspace-panel="assistant" aria-pressed="false">Agent</button>
+  </nav>
+
+  <dialog id="welcomeDialog" class="guide-dialog" aria-labelledby="welcomeTitle">
+    <div class="guide-content">
+      <div class="guide-heading">
+        <span class="guide-mark" aria-hidden="true">✦</span>
+        <div>
+          <span class="guide-kicker">YOUR STORY WORKSPACE</span>
+          <h2 id="welcomeTitle">Welcome to Story Architect</h2>
+          <p>Build a story world step by step, with your notes kept together in one place.</p>
+        </div>
+      </div>
+      <div class="guide-columns">
+        <section class="guide-section">
+          <h3>What you can do</h3>
+          <ul>
+            <li>Start with Guided setup, then keep ideas in your Story Bible.</li>
+            <li>Organize world lore, characters, episodes, fights, chat logs, and storyboards.</li>
+            <li>Ask six specialist agents for drafts; Character Forge creates heroes and villains, and Script Writer can sync new characters and world notes.</li>
+            <li>Build clans with linked characters, map relationships, and turn scripts into six comic panels.</li>
+            <li>Review all writing and generated storyboard images before saving a report or downloading a project backup.</li>
+            <li>Save work in this browser; export or import project backups and download Markdown assets.</li>
+          </ul>
+        </section>
+        <section class="guide-section focus-section">
+          <h3>What to focus on right now</h3>
+          <ol>
+            <li>Write one clear premise in Beginner (Guided) mode.</li>
+            <li>Give your world and main characters goals, limits, and relationships.</li>
+            <li>Ask an agent for one concrete scene or episode, then add a useful reply to an asset.</li>
+            <li>When a screenplay is ready, convert it to panels and save a JSON backup.</li>
+          </ol>
+        </section>
+      </div>
+      <div class="guide-footer">
+        <p>Your projects stay in this browser unless you export them.</p>
+        <button id="dismissWelcomeBtn" class="primary" type="button" title="Close this guide and start writing">Let's build</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="clanDialog" class="settings-dialog" aria-labelledby="clanDialogTitle">
+    <form id="clanForm" class="settings-content">
+      <h2 id="clanDialogTitle">Generate a Clan or Faction</h2>
+      <p class="dialog-copy">Give the group a name or a theme. The World Smith will create its culture and three connected character profiles.</p>
+      <label for="clanThemeInput">Clan name or theme</label>
+      <input id="clanThemeInput" type="text" maxlength="160" required placeholder="e.g. mountain glasssmiths who protect old maps">
+      <div class="settings-actions">
+        <button id="cancelClanBtn" type="button">Cancel</button>
+        <button id="generateClanBtn" class="primary" type="submit" title="Generate clan lore and three linked characters">✦ Generate Clan / Faction</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="settingsDialog" class="settings-dialog" aria-labelledby="settingsTitle">
+    <div class="settings-content">
+      <h2 id="settingsTitle">AI Provider Settings</h2>
+      <p class="settings-warning">Keys are stored in this browser's localStorage and are not encrypted. Use this only on a device you trust. Keys are sent directly to the selected provider.</p>
+      <label for="keyGroq">Groq API key</label>
+      <input id="keyGroq" type="password" data-key-provider="groq" autocomplete="off" spellcheck="false">
+      <label for="keyOpenrouter">OpenRouter API key</label>
+      <input id="keyOpenrouter" type="password" data-key-provider="openrouter" autocomplete="off" spellcheck="false">
+      <label for="keyMistral">Mistral API key</label>
+      <input id="keyMistral" type="password" data-key-provider="mistral" autocomplete="off" spellcheck="false">
+      <label for="keyAion">Aion Labs API key</label>
+      <input id="keyAion" type="password" data-key-provider="aion" autocomplete="off" spellcheck="false">
+      <div class="settings-actions">
+        <button id="cancelProviderSettingsBtn" type="button">Cancel</button>
+        <button id="saveProviderSettingsBtn" class="primary" type="button">Save keys</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="reviewDialog" class="review-dialog" aria-labelledby="reviewTitle">
+    <div class="review-content">
+      <h2 id="reviewTitle">Project review and save preview</h2>
+      <p id="reviewProjectName" class="review-project-name"></p>
+      <section>
+        <h3>Project contents</h3>
+        <ul id="reviewInventory" class="review-inventory"></ul>
+        <p class="review-note">Unsaved agent replies are reviewed here, but are included in the backup only after you add them to a project asset.</p>
+      </section>
+      <section>
+        <h3>Reviewer report</h3>
+        <pre id="reviewReport" class="review-report"></pre>
+      </section>
+      <details class="review-details" open>
+        <summary>Preview everything included in the save or download</summary>
+        <pre id="reviewTextPreview"></pre>
+      </details>
+      <section id="reviewImagesSection" hidden>
+        <h3>Generated images included in review</h3>
+        <div id="reviewImages" class="review-images"></div>
+      </section>
+      <div class="review-actions">
+        <button id="closeReviewBtn" type="button">Close</button>
+        <button id="saveReviewBtn" type="button">Save report to Story Bible</button>
+        <button id="downloadReviewedProjectBtn" class="primary" type="button">Download project JSON with review</button>
+      </div>
+    </div>
+  </dialog>
+
+  <div id="bootOverlay" class="boot-overlay" role="status" aria-live="polite">
+    <div class="boot-content">
+      <span class="boot-orbit" aria-hidden="true"></span>
+      <span>Loading Story Universe...</span>
+    </div>
+  </div>
+
+  <script src="state.js"></script>
+  <script src="agents.js"></script>
+  <script src="ai.js"></script>
+  <script src="ui.js"></script>
+  <script src="map.js"></script>
+  <script src="export.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

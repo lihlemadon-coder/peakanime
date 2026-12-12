@@ -7,6 +7,8 @@ let quickCreateSaved = true;
 
 function readModePreference() {
   try {
+    const requestedMode = new URLSearchParams(window.location.search).get("mode");
+    if (["guided", "quick", "pro"].includes(requestedMode)) return requestedMode;
     const savedMode = localStorage.getItem("sa_mode");
     return ["guided", "quick", "pro"].includes(savedMode) ? savedMode : "guided";
   } catch (error) {
@@ -42,7 +44,14 @@ function hydrateQuickCreateDraft() {
   if (quickCreateProjectId !== project.id) {
     quickCreateProjectId = project.id;
     quickCreateStoryboardId = null;
-    input.value = project.seedIdea || "";
+    let requestedIdea = "";
+    try {
+      requestedIdea = sessionStorage.getItem("sa_quick_create_idea") || "";
+      sessionStorage.removeItem("sa_quick_create_idea");
+    } catch (error) {
+      setStatus("The homepage idea could not be loaded from browser storage. Enter it again to continue.", "error");
+    }
+    input.value = requestedIdea ? requestedIdea.slice(0, 4000) : project.seedIdea || "";
     document.getElementById("quickCreateStart").hidden = false;
     document.getElementById("quickCreateProgress").hidden = true;
     document.getElementById("quickCreateComplete").hidden = true;

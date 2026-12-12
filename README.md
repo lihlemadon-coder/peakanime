@@ -1,6 +1,8 @@
-# Story Architect
+# Peak Anime Worlds
 
-The first visit opens a short **Current State** guide; use **Help / Focus** in the header to reopen it. The app includes Guided setup with collaborating story agents, the Story Bible and asset library, six specialist agents (Character Forge handles heroes and villains), configurable AI providers, project-wide review, relationship maps, project JSON backup/import, Markdown export, Clan / Faction generation, and six-panel comic storyboards with in-app Puter image generation. Agent replies are saved in a visible project chat history and routed into the matching section: Script Writer creates Episodes and storyboard plans, Fight Choreographer creates Fights, chat-log requests create Chat Logs, and World Smith / Character Forge update their sections. Selecting Reviewer opens a full text-and-image review preview, and the review-aware download includes the report.
+The homepage is an interactive, scroll-led pixel-art scene. Enter a character idea and explicitly send it to the image forge to generate a hero sprite; image-provider usage may apply. Scroll or move the pointer vertically to shift the scene from golden-hour grassland to a firelit night and turn the camera from the front to the character's back. The handcrafted sprite preview works without an image request. Continue to **Quick Create** in `studio.html` to build a full story.
+
+The separate Story Studio preserves the original writing app: Guided setup, Quick Create, the Story Bible and asset library, specialist agents, image generation, project review, relationship maps, and project backup/import.
 
 ## Phone layout plan
 
@@ -12,14 +14,13 @@ The first visit opens a short **Current State** guide; use **Help / Focus** in t
 
 ## Run and try the app
 
-1. Double-click `index.html` to open the app in a current browser. No install or build step is required.
-2. Choose **Quick Create** to turn one idea into a world, cast, conflict, opening screenplay, and six-panel image plan in four AI writing requests. It stops before image generation and can open Image Studio with the first panel prompt selected. Choose **Beginner (Guided)** for the three-step story setup, or **Pro (Workspace)** for the full library and editor.
-3. On a phone-sized screen, use **Library** to add/select an asset, **Write** to edit it, and **Agent** to draft a reply. Changes autosave in that browser.
-4. To see the phone layout on a computer, narrow the browser window below 700 pixels or use the browser's device/mobile preview.
-5. Once the project has an idea or another written asset, open **Image Studio** from the header (or continue directly from Quick Create) to generate and save anime-style visuals with Puter.
-6. Open **Project Health** to inspect the read-only dependency graph and see missing or stale story components.
+1. Open `index.html` to experience the animated homepage. For Puter image generation, use the live HTTPS site rather than `file://`.
+2. Choose **Open Story Studio** to reach the original app. Open `studio.html?mode=quick` to start directly in Quick Create.
+3. Quick Create turns one idea into a world, cast, conflict, opening screenplay, and six-panel image plan in four AI writing requests. It stops before storyboard image generation and can open Image Studio with the first panel prompt selected. Guided and Pro workspaces remain available there.
+4. On a phone-sized screen, use **Library**, **Write**, and **Agent** tabs in Story Studio. Changes autosave in that browser.
+5. Once the project has story material, open **Image Studio** to generate visuals or **Project Health** to inspect the read-only dependency graph.
 
-The app is static and has no backend. The repository's GitHub Actions workflow preserves ComicForge SA and publishes this app at `https://lihlemadon-coder.github.io/ComicForge-SA/vs/story-architect/`.
+The app is static and has no backend. GitHub Pages publishes the homepage at `https://lihlemadon-coder.github.io/peakanime/`.
 
 Each visitor's projects and provider keys stay in that visitor's browser; never publish an API key.
 
