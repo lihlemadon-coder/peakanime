@@ -1,27 +1,61 @@
 (function () {
   const scene = document.getElementById("scenePin");
   const section = document.getElementById("storyScene");
-  const form = document.getElementById("ideaForm");
+  const ideaPanel = document.getElementById("ideaPanel");
   const input = document.getElementById("ideaInput");
-  const sendButton = document.getElementById("sendIdeaButton");
   const status = document.getElementById("forgeStatus");
   const generatedCharacter = document.getElementById("generatedCharacter");
   const fallbackSprite = document.querySelector(".fallback-sprite");
   const promptEcho = document.getElementById("promptEcho");
   const continueLink = document.getElementById("continueLink");
+  const wakePromptButton = document.getElementById("wakePromptButton");
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const sendThreshold = 0.2;
+  let promptAwake = false;
   let promptSent = false;
   let imageReady = false;
+  let imageFailed = false;
   let activePhase = -1;
-  let scrollProgress = 0;
+  let targetProgress = 0;
+  let currentProgress = 0;
   let frameRequested = false;
 
   const phases = [
-    { at: 0, kicker: "THE FIRST LINE", headline: "Every legend<br>starts somewhere.", subhead: "Give the horizon an idea. Then follow it into the dark.", status: "Your idea stays here until you send it.", counter: "01" },
-    { at: 0.18, kicker: "THE IDEA IS HEARD", headline: "A thought crosses<br>the grassland.", subhead: "Your words become a shape against the far horizon.", status: "The idea has entered the forge.", counter: "02" },
-    { at: 0.39, kicker: "A HERO TAKES SHAPE", headline: "The old world<br>stirs awake.", subhead: "A barefoot guardian rises from an imagined southern African plain.", status: "The character is taking form.", counter: "03" },
-    { at: 0.58, kicker: "DUSK BECOMES FIRE", headline: "Night gathers.<br>His spirit burns.", subhead: "A living ember traces the outline of his next journey.", status: "The fiery aura is waking.", counter: "04" },
-    { at: 0.8, kicker: "THE CAMERA TURNS", headline: "A new view<br>of the legend.", subhead: "From first encounter to the path that waits behind him.", status: "Turning toward the story ahead.", counter: "05" }
+    {
+      at: 0.2,
+      kicker: "THE FIRST SPARK",
+      headline: "Your words leave<br>the page.",
+      subhead: "A story begins to move the moment you give it a name.",
+      status: "Your idea is in motion."
+    },
+    {
+      at: 0.35,
+      kicker: "A HERO ANSWERS",
+      headline: "From old stories,<br>a new guardian rises.",
+      subhead: "Bare feet meet the light. A spear catches the last gold of day.",
+      status: "A barefoot guardian is taking shape."
+    },
+    {
+      at: 0.52,
+      kicker: "DAY TURNS TO DUSK",
+      headline: "The horizon opens<br>as night arrives.",
+      subhead: "Wind rolls through the grass. The plain begins to glow.",
+      status: "The horizon is changing from day to night."
+    },
+    {
+      at: 0.7,
+      kicker: "THE CAMERA ORBITS",
+      headline: "We pass from<br>front to back.",
+      subhead: "The camera moves around him. The warrior stays still.",
+      status: "The camera is moving around the warrior."
+    },
+    {
+      at: 0.86,
+      kicker: "BEYOND HIS SHOULDER",
+      headline: "A wild world<br>waits ahead.",
+      subhead: "From behind him, the southern African plains stretch into twilight.",
+      status: "The southern African wild opens beyond him."
+    }
   ];
 
   function clamp(value, min, max) {
@@ -32,59 +66,8 @@
     return clamp((value - start) / (end - start), 0, 1);
   }
 
-  function updateStudioLink() {
-    continueLink.href = "studio.html?mode=quick";
-    document.getElementById("ideaLength").textContent = input.value.length + " / 700";
-  }
-
-  function updateScene(progress) {
-    const value = clamp(progress, 0, 1);
-    const night = smoothRange(value, 0.27, 0.67);
-    const flight = smoothRange(value, 0.15, 0.58);
-    const aura = smoothRange(value, 0.44, 0.69);
-    const turn = smoothRange(value, 0.68, 1);
-    const reveal = smoothRange(value, 0.19, 0.37);
-    const end = smoothRange(value, 0.88, 0.97);
-
-    scene.style.setProperty("--progress", value.toFixed(4));
-    scene.style.setProperty("--night", night.toFixed(4));
-    scene.style.setProperty("--flight", flight.toFixed(4));
-    scene.style.setProperty("--aura", aura.toFixed(4));
-    scene.style.setProperty("--turn", turn.toFixed(4));
-    scene.style.setProperty("--reveal", reveal.toFixed(4));
-    scene.style.setProperty("--end", end.toFixed(4));
-    document.getElementById("cameraAngle").textContent = String(Math.round(turn * 180)).padStart(3, "0") + "°";
-    document.getElementById("cameraProgress").style.width = (turn * 100) + "%";
-    document.getElementById("sceneCounter").firstChild.textContent = phases[phaseFor(value)].counter + " ";
-    const finalCard = document.getElementById("finalCard");
-    finalCard.setAttribute("aria-hidden", String(end < 0.05));
-    finalCard.style.pointerEvents = end > 0.05 ? "auto" : "none";
-    form.setAttribute("aria-hidden", String(value >= 0.18));
-    form.inert = value >= 0.18;
-    form.style.pointerEvents = value < 0.18 ? "auto" : "none";
-    promptEcho.textContent = input.value.trim();
-    promptEcho.hidden = !promptSent || value < 0.17 || value > 0.88;
-
-    const phase = phaseFor(value);
-    if (phase !== activePhase) {
-      activePhase = phase;
-      const current = phases[phase];
-      document.getElementById("sceneKicker").textContent = current.kicker;
-      document.getElementById("sceneHeadline").innerHTML = current.headline;
-      document.getElementById("sceneSubhead").textContent = current.subhead;
-      status.textContent = !promptSent && phase > 0 ? "Send an idea above to give this scene its own hero." : current.status;
-      document.getElementById("scrollHint").textContent = value > 0.72
-        ? "Keep going to see the path behind him"
-        : "Move your cursor down or scroll to direct the scene";
-    }
-
-    if (value > 0.18 && !promptSent) {
-      status.textContent = "Send an idea above to give this scene its own hero.";
-    } else if (promptSent && !imageReady) {
-      status.textContent = "The forge is still shaping your pixel-art character.";
-    } else if (promptSent && imageReady && phase >= 2 && phase < 4) {
-      status.textContent = phases[phase].status;
-    }
+  function setStatus(message) {
+    if (status.textContent !== message) status.textContent = message;
   }
 
   function phaseFor(progress) {
@@ -95,19 +78,154 @@
     return phase;
   }
 
-  function updateFromScroll() {
-    const range = Math.max(1, section.offsetHeight - window.innerHeight);
-    scrollProgress = clamp((window.scrollY - section.offsetTop) / range, 0, 1);
-    updateScene(scrollProgress);
+  function updateStudioLink() {
+    document.getElementById("ideaLength").textContent = input.value.length + " / 700";
   }
 
-  function requestScrollUpdate() {
+  function wakePrompt(focusInput) {
+    if (promptAwake || promptSent) return;
+    promptAwake = true;
+    currentProgress = 0;
+    targetProgress = 0;
+    updateScene(0);
+    ideaPanel.classList.remove("is-sleeping");
+    ideaPanel.setAttribute("aria-hidden", "false");
+    ideaPanel.inert = false;
+    wakePromptButton.classList.add("is-dismissed");
+    wakePromptButton.inert = true;
+    if (window.matchMedia("(max-width: 760px)").matches) {
+      document.getElementById("sceneHeadline").innerHTML = "Give the scene<br>its first line.";
+      document.getElementById("sceneSubhead").textContent = "Move down when you're ready.";
+    }
+    setStatus("The prompt is awake. Write an idea, then move down to begin.");
+    if (focusInput) input.focus({ preventScroll: true });
+  }
+
+  function updatePromptPanel(progress) {
+    const visible = promptAwake && !promptSent && progress < sendThreshold;
+    ideaPanel.classList.toggle("is-away", !visible);
+    ideaPanel.setAttribute("aria-hidden", String(!visible));
+    ideaPanel.inert = !visible;
+  }
+
+  function updateNarration(progress) {
+    const phaseIndex = phaseFor(progress);
+    const phase = phases[phaseIndex];
+    const nextAt = phaseIndex + 1 < phases.length ? phases[phaseIndex + 1].at : 1;
+    const phaseProgress = smoothRange(progress, phase.at, nextAt);
+    const narrationLength = Math.ceil(phase.subhead.length * phaseProgress);
+
+    if (phaseIndex !== activePhase) {
+      activePhase = phaseIndex;
+      document.getElementById("sceneKicker").textContent = phase.kicker;
+      document.getElementById("sceneHeadline").innerHTML = phase.headline;
+      document.getElementById("sceneSubhead").textContent = "";
+      document.getElementById("sceneCounter").firstChild.textContent = String(phaseIndex + 1).padStart(2, "0") + " ";
+      document.getElementById("scrollHint").textContent = phaseIndex >= 4
+        ? "Keep going to see the world ahead"
+        : "Hover down slowly to direct the scene";
+    }
+
+    const subhead = document.getElementById("sceneSubhead");
+    const narration = phase.subhead.slice(0, narrationLength);
+    if (subhead.textContent !== narration) subhead.textContent = narration;
+    return phase;
+  }
+
+  function updateScene(progress) {
+    const value = clamp(progress, 0, 1);
+    const sceneProgress = promptSent ? value : 0;
+    const night = smoothRange(sceneProgress, 0.24, 0.7);
+    const flight = smoothRange(sceneProgress, 0.2, 0.58);
+    const aura = smoothRange(sceneProgress, 0.49, 0.74);
+    const turn = smoothRange(sceneProgress, 0.68, 1);
+    const reveal = smoothRange(sceneProgress, sendThreshold, 0.36);
+    const end = smoothRange(sceneProgress, 0.9, 0.98);
+
+    scene.style.setProperty("--night", night.toFixed(4));
+    scene.style.setProperty("--flight", flight.toFixed(4));
+    scene.style.setProperty("--aura", aura.toFixed(4));
+    scene.style.setProperty("--turn", turn.toFixed(4));
+    scene.style.setProperty("--reveal", reveal.toFixed(4));
+    scene.style.setProperty("--end", end.toFixed(4));
+    scene.style.setProperty("--sun-y", (-sceneProgress * 65) + "px");
+    scene.style.setProperty("--moon-y", ((1 - night) * 55) + "px");
+    scene.style.setProperty("--cloud-shift", (-turn * 7) + "%");
+    scene.style.setProperty("--hill-x", (turn * 5) + "%");
+    scene.style.setProperty("--hill-y", (sceneProgress * 4) + "%");
+    scene.style.setProperty("--cloud-opacity", (0.52 - night * 0.25).toFixed(4));
+    scene.style.setProperty("--field-x", (turn * 2) + "%");
+    scene.style.setProperty("--field-scale", (1 + turn * 0.07).toFixed(4));
+    scene.style.setProperty("--ridge-opacity", (0.36 + night * 0.3).toFixed(4));
+    scene.style.setProperty("--grass-opacity", (0.52 + night * 0.28).toFixed(4));
+    scene.style.setProperty("--glow-opacity", (0.2 + night * 0.7).toFixed(4));
+    scene.style.setProperty("--wildlife-opacity", (turn * 0.96).toFixed(4));
+    scene.style.setProperty("--wildlife-x", ((1 - turn) * 11) + "%");
+    scene.style.setProperty("--wildlife-scale", (0.9 + turn * 0.1).toFixed(4));
+    scene.style.setProperty("--wildlife-saturation", (0.85 + night * 0.25).toFixed(4));
+    scene.style.setProperty("--mist-x", ((1 - turn) * 6) + "%");
+    scene.style.setProperty("--hero-y", ((1 - flight) * 38) + "px");
+    scene.style.setProperty("--hero-lift-y", (-flight * 44) + "px");
+    scene.style.setProperty("--shadow-scale", (1 - flight * 0.25).toFixed(4));
+    scene.style.setProperty("--aura-opacity", (aura * 0.66).toFixed(4));
+    scene.style.setProperty("--final-y", ((1 - end) * 18) + "px");
+
+    if (!promptSent && !input.value.trim() && value >= sendThreshold) {
+      setStatus("Add an idea to the prompt, then move down to send it.");
+    }
+    updatePromptPanel(value);
+
+    const finalCard = document.getElementById("finalCard");
+    const finalCardHidden = !promptSent || end < 0.2;
+    finalCard.setAttribute("aria-hidden", String(finalCardHidden));
+    finalCard.inert = finalCardHidden;
+    finalCard.style.pointerEvents = finalCardHidden ? "none" : "auto";
+
+    if (promptSent) {
+      const phase = updateNarration(value);
+
+      document.getElementById("cameraAngle").textContent = String(Math.round(turn * 180)).padStart(3, "0") + "°";
+      document.getElementById("cameraProgress").style.width = (turn * 100) + "%";
+
+      promptEcho.textContent = input.value.trim();
+      promptEcho.hidden = value < 0.17 || value > 0.9;
+
+      if (imageFailed) {
+        setStatus("Image generation did not finish. The illustrated anime preview remains available.");
+      } else if (!imageReady) {
+        setStatus("Your idea is being read. The anime hero is taking shape...");
+      } else {
+        setStatus(phase.status);
+      }
+    } else {
+      document.getElementById("cameraAngle").textContent = "000°";
+      document.getElementById("cameraProgress").style.width = "0%";
+      promptEcho.hidden = true;
+      if (!promptAwake) setStatus("The story is waiting. Hover at the very top to begin.");
+    }
+  }
+
+  function requestProgress(progress) {
+    targetProgress = clamp(progress, 0, 1);
     if (frameRequested) return;
     frameRequested = true;
-    window.requestAnimationFrame(() => {
+    window.requestAnimationFrame(animateProgress);
+  }
+
+  function animateProgress() {
+    const distance = targetProgress - currentProgress;
+    currentProgress = reducedMotion || Math.abs(distance) < 0.001
+      ? targetProgress
+      : currentProgress + distance * 0.2;
+    if (Math.abs(targetProgress - currentProgress) < 0.001) currentProgress = targetProgress;
+    updateScene(currentProgress);
+    if (!promptSent && input.value.trim() && currentProgress >= sendThreshold) sendIdea();
+
+    if (currentProgress !== targetProgress) {
+      window.requestAnimationFrame(animateProgress);
+    } else {
       frameRequested = false;
-      updateFromScroll();
-    });
+    }
   }
 
   function isSafeImageSource(source) {
@@ -137,122 +255,103 @@
     });
   }
 
-  function pixelateImage(source) {
-    return new Promise(resolve => {
-      const image = new Image();
-      image.crossOrigin = "anonymous";
-      image.onload = () => {
-        try {
-          const canvas = document.createElement("canvas");
-          canvas.width = 96;
-          canvas.height = 128;
-          const context = canvas.getContext("2d");
-          if (!context) {
-            resolve(source);
-            return;
-          }
-          context.imageSmoothingEnabled = false;
-          context.drawImage(image, 0, 0, canvas.width, canvas.height);
-          resolve(canvas.toDataURL("image/png"));
-        } catch (error) {
-          resolve(source);
-        }
-      };
-      image.onerror = () => resolve(source);
-      image.src = source;
-    });
-  }
-
   function buildImagePrompt(idea) {
     return [
-      "Create a full-body, front-facing hero character sprite in finely detailed 16-bit pixel art.",
-      "A dignified adult Zulu-inspired fantasy guardian, barefoot with both feet clearly visible, carrying a Zulu-inspired spear with a long dark-wood shaft and leaf-shaped metal tip in his LEFT hand. His other hand is relaxed and open at his side.",
-      "Clothing draws respectfully on Shaka-era Zulu forms: a practical hide-and-leather waist wrap, a small shoulder mantle, restrained beadwork and natural materials. Historically inspired fantasy, not a costume caricature. No shoes, no modern objects, no shield, no text, no watermark.",
-      "Strong readable pixel silhouette, carefully grouped pixels, warm dark skin tones, cinematic rim light. Center the complete character on a plain deep midnight background for easy visual compositing.",
-      "The backdrop of the wider scene is a sun-baked ochre grassland inspired by southern African highveld, not literal Sahara dunes.",
-      "Use the user's idea only as creative story inspiration; keep the character recognizable and fully in frame.",
-      "User's story idea: " + idea
+      "Create polished, cinematic 2D anime key art, not pixel art and not 3D.",
+      "Show a complete adult male Zulu-inspired fantasy warrior, barefoot, carrying a long Zulu-inspired spear in his LEFT hand and holding his other hand open at his side. He is calm, dignified, athletic, and fully clothed.",
+      "His imaginative attire respectfully draws on Shaka-era Zulu forms: practical hide and leather layers, a shoulder mantle, restrained beadwork, natural materials, and detailed braided hair. Use an expressive cel-shaded anime style with graceful linework, rich painterly gradients, dramatic but natural lighting, and a clear silhouette.",
+      "Front-facing three-quarter view, whole body visible from head to bare feet, centered with generous space around him. Isolated against a perfectly solid black background with no vignette or light halo, so the character can be composited into a wider scene. No text, logo, watermark, shoes, shield, or modern objects.",
+      "Treat the user's idea only as creative story inspiration. User's idea: " + idea
     ].join("\n\n");
   }
 
-  async function sendIdea(event) {
-    event.preventDefault();
-    const idea = input.value.trim();
-    if (!idea) {
-      status.textContent = "Write a story idea first, then send it to the forge.";
-      input.focus();
-      return;
-    }
-    if (promptSent) return;
-    promptSent = true;
-    sendButton.disabled = true;
-    sendButton.querySelector("span").textContent = "The forge is listening...";
-    input.readOnly = true;
-    promptEcho.textContent = idea;
-    updateStudioLink();
-    status.textContent = "Your prompt is being read. The character is taking shape...";
+  async function generateHero(idea) {
     try {
       await loadImageProvider();
       const result = await window.puter.ai.txt2img(buildImagePrompt(idea), { aspect_ratio: "3:4" });
       const source = result && typeof result.src === "string" ? result.src :
         typeof result === "string" ? result : "";
       if (!isSafeImageSource(source)) throw new Error("The image provider returned an unsupported image.");
-      generatedCharacter.src = await pixelateImage(source);
+      generatedCharacter.src = source;
+      if (typeof generatedCharacter.decode === "function") await generatedCharacter.decode();
       generatedCharacter.hidden = false;
       fallbackSprite.hidden = true;
       imageReady = true;
-      status.textContent = "Your pixel-art hero is ready. Move or scroll down to bring the scene to life.";
-      sendButton.querySelector("span").textContent = "Hero created";
+      updateScene(currentProgress);
     } catch (error) {
       console.error("Homepage character generation failed.", error);
-      status.textContent = error && error.message === "Open the live HTTPS site to use image generation."
-        ? error.message
-        : "The character could not be generated. The pixel-art preview is still here; try again in Story Studio.";
-      sendButton.disabled = false;
-      sendButton.querySelector("span").textContent = "Try image generation again";
-      promptSent = false;
-      input.readOnly = false;
+      imageFailed = true;
+      updateScene(currentProgress);
     }
+  }
+
+  function sendIdea() {
+    const idea = input.value.trim();
+    if (!idea || promptSent || currentProgress < sendThreshold) return;
+    promptSent = true;
+    input.readOnly = true;
+    ideaPanel.classList.add("is-sent");
+    promptEcho.textContent = idea;
+    activePhase = -1;
+    updateScene(currentProgress);
+    void generateHero(idea);
   }
 
   function createEmbers() {
     const container = document.getElementById("embers");
-    for (let index = 0; index < 24; index++) {
+    for (let index = 0; index < 30; index++) {
       const ember = document.createElement("i");
       ember.className = "ember";
       ember.style.setProperty("--x", (12 + (index * 37) % 76) + "%");
       ember.style.setProperty("--y", (22 + (index * 19) % 64) + "%");
       ember.style.setProperty("--size", (2 + index % 3) + "px");
-      ember.style.setProperty("--duration", (2.1 + (index % 7) * .31) + "s");
-      ember.style.setProperty("--delay", (-index * .27) + "s");
+      ember.style.setProperty("--duration", (2.1 + (index % 7) * 0.31) + "s");
+      ember.style.setProperty("--delay", (-index * 0.27) + "s");
       ember.style.setProperty("--drift", ((index % 2 ? 1 : -1) * (8 + index % 17)) + "px");
       ember.style.setProperty("--ember-color", index % 3 ? "#ff8c43" : "#ffd27a");
       container.appendChild(ember);
     }
   }
 
-  input.addEventListener("input", updateStudioLink);
+  input.addEventListener("input", () => {
+    updateStudioLink();
+    if (currentProgress >= sendThreshold) sendIdea();
+  });
+  wakePromptButton.addEventListener("click", () => wakePrompt(true));
   continueLink.addEventListener("click", event => {
     try {
       sessionStorage.setItem("sa_quick_create_idea", input.value.trim());
     } catch (error) {
       event.preventDefault();
-      status.textContent = "The idea could not be carried to Story Studio. Check browser storage and try again.";
+      setStatus("The idea could not be carried to Story Studio. Check browser storage and try again.");
     }
   });
-  form.addEventListener("submit", sendIdea);
-  window.addEventListener("scroll", requestScrollUpdate, { passive: true });
-  window.addEventListener("resize", requestScrollUpdate);
-  scene.addEventListener("pointermove", event => {
-    if (event.pointerType === "touch" || event.target.closest(".idea-panel, .final-card")) return;
+  window.addEventListener("scroll", () => {
+    const range = Math.max(1, section.offsetHeight - window.innerHeight);
+    const progress = clamp((window.scrollY - section.offsetTop) / range, 0, 1);
+    requestProgress(progress);
+  }, { passive: true });
+  window.addEventListener("resize", () => {
+    const range = Math.max(1, section.offsetHeight - window.innerHeight);
+    const progress = clamp((window.scrollY - section.offsetTop) / range, 0, 1);
+    requestProgress(progress);
+  });
+  window.addEventListener("pointermove", event => {
+    if (event.pointerType === "touch" || event.target.closest(".idea-panel textarea, .final-card")) return;
     const progress = clamp(event.clientY / window.innerHeight, 0, 1);
-    updateScene(progress);
+    if (progress <= 0.14) wakePrompt(false);
+    requestProgress(progress);
+    if (currentProgress >= sendThreshold) sendIdea();
   });
   document.getElementById("replayButton").addEventListener("click", () => {
     window.scrollTo({ top: section.offsetTop, behavior: reducedMotion ? "auto" : "smooth" });
-    updateScene(0);
+    currentProgress = 0;
+    requestProgress(0);
   });
-  createEmbers();
+
+  if ("scrollRestoration" in window.history) window.history.scrollRestoration = "manual";
+  window.scrollTo(0, 0);
   updateStudioLink();
-  updateFromScroll();
+  createEmbers();
+  updateScene(0);
 })();

@@ -1,6 +1,6 @@
 # Peak Anime Worlds
 
-The homepage is an interactive, scroll-led pixel-art scene. Enter a character idea and explicitly send it to the image forge to generate a hero sprite; image-provider usage may apply. Scroll or move the pointer vertically to shift the scene from golden-hour grassland to a firelit night and turn the camera from the front to the character's back. The handcrafted sprite preview works without an image request. Continue to **Quick Create** in `studio.html` to build a full story.
+The homepage is an anime-inspired, cursor-led story scene. Move the cursor to the top to wake the prompt, enter one idea, then move down to send it and begin the animation. Crossing that threshold sends one image-generation request; provider usage may apply. As the narration unfolds, the light changes from day to night, a Zulu-inspired warrior appears, and the camera orbits from his front to a southern African wildlife plain behind him. The warrior stays still as the view changes. If image generation is unavailable, the illustrated anime artwork remains as a local preview. Continue to **Quick Create** in `studio.html` to build a full story.
 
 The separate Story Studio preserves the original writing app: Guided setup, Quick Create, the Story Bible and asset library, specialist agents, image generation, project review, relationship maps, and project backup/import.
 
@@ -14,7 +14,7 @@ The separate Story Studio preserves the original writing app: Guided setup, Quic
 
 ## Run and try the app
 
-1. Open `index.html` to experience the animated homepage. For Puter image generation, use the live HTTPS site rather than `file://`.
+1. Open `index.html` to experience the animated homepage. Use the top-hover prompt and move down after entering an idea. For Puter image generation, use the live HTTPS site rather than `file://`.
 2. Choose **Open Story Studio** to reach the original app. Open `studio.html?mode=quick` to start directly in Quick Create.
 3. Quick Create turns one idea into a world, cast, conflict, opening screenplay, and six-panel image plan in four AI writing requests. It stops before storyboard image generation and can open Image Studio with the first panel prompt selected. Guided and Pro workspaces remain available there.
 4. On a phone-sized screen, use **Library**, **Write**, and **Agent** tabs in Story Studio. Changes autosave in that browser.

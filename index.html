@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#e9b86f">
-  <meta name="description" content="Give an idea a horizon. Watch a Zulu-inspired pixel-art hero emerge from day into firelit night.">
-  <title>Peak Anime — Give Your Idea a Horizon</title>
+  <meta name="theme-color" content="#161c2b">
+  <meta name="description" content="Wake an anime-inspired story scene with your idea. Follow the camera around a Zulu-inspired warrior into the southern African wild.">
+  <title>Peak Anime — The Story Awakens</title>
   <link rel="stylesheet" href="home.css">
 </head>
 <body>
@@ -25,6 +25,7 @@
         <div class="sun" aria-hidden="true"></div>
         <div class="moon" aria-hidden="true"></div>
         <div class="stars" aria-hidden="true"></div>
+        <div class="anime-clouds" aria-hidden="true"></div>
         <div class="distant-hills" aria-hidden="true"></div>
         <div class="field" aria-hidden="true">
           <div class="field-ridge field-ridge-back"></div>
@@ -39,68 +40,72 @@
           </svg>
         </div>
         <div class="horizon-glow" aria-hidden="true"></div>
+        <div class="wildlife-panorama" aria-hidden="true">
+          <img src="art/savanna-panorama.svg" alt="">
+        </div>
 
         <div class="scene-frame">
           <div class="scene-topline">
-            <span class="eyebrow">A LIVING PIXEL-ART PREVIEW</span>
+            <span class="eyebrow">A STORY, IN MOTION</span>
             <span id="sceneCounter" class="scene-counter">01 <i></i> 05</span>
           </div>
 
           <div class="scene-caption" aria-live="off">
-            <p id="sceneKicker" class="scene-kicker">THE FIRST LINE</p>
-            <h1 id="sceneHeadline">Every legend<br>starts somewhere.</h1>
-            <p id="sceneSubhead" class="scene-subhead">Give the horizon an idea. Then follow it into the dark.</p>
+            <p id="sceneKicker" class="scene-kicker">THE FIRST FRAME</p>
+            <h1 id="sceneHeadline">Move your cursor<br>to the very top.</h1>
+            <p id="sceneSubhead" class="scene-subhead">There is a prompt waiting for you. Bring your cursor up to wake it.</p>
           </div>
 
+          <button id="wakePromptButton" class="wake-prompt-button" type="button">Or tap here to begin <span aria-hidden="true">↗</span></button>
+
+          <div class="wildlife-mist" aria-hidden="true"></div>
           <div class="character-stage" aria-hidden="true">
             <div class="aura"></div>
             <div id="embers" class="embers"></div>
             <div class="ground-shadow"></div>
             <div class="hero-lift">
-              <div class="hero-turntable">
-                <div class="sprite-face sprite-front">
+              <div class="hero-camera-view">
+                <div class="hero-view hero-front">
                   <img id="generatedCharacter" class="generated-character" alt="" hidden>
                   <img class="fallback-sprite" src="art/hero-front.svg" alt="">
                 </div>
-                <div class="sprite-face sprite-back">
+                <div class="hero-view hero-back">
                   <img src="art/hero-back.svg" alt="">
                 </div>
               </div>
             </div>
           </div>
 
-          <form id="ideaForm" class="idea-panel">
-            <label for="ideaInput"><span class="prompt-number">01</span> Give your hero a beginning</label>
-            <textarea id="ideaInput" maxlength="700" aria-describedby="creditNote" placeholder="A barefoot guardian walks where the golden grass meets the stars..." required></textarea>
+          <section id="ideaPanel" class="idea-panel is-sleeping" aria-hidden="true" inert>
+            <label for="ideaInput"><span class="prompt-number">YOUR PROMPT</span> Give the scene its first line</label>
+            <textarea id="ideaInput" maxlength="700" aria-describedby="creditNote" placeholder="A barefoot guardian walks where the golden grass meets the stars..."></textarea>
             <div class="idea-panel-footer">
               <span id="ideaLength">0 / 700</span>
-              <button id="sendIdeaButton" class="send-idea" type="submit">
-                <span>Send idea to the forge</span><span aria-hidden="true">↗</span>
-              </button>
+              <span class="prompt-ready">MOVE DOWN TO BEGIN <i aria-hidden="true"></i></span>
             </div>
-            <p id="creditNote" class="credit-note">Sends one image-generation request when you choose to begin. Provider usage may apply.</p>
-          </form>
+            <p id="creditNote" class="credit-note">Moving down with an idea sends one image-generation request. Provider usage may apply.</p>
+          </section>
 
           <div id="promptEcho" class="prompt-echo" hidden></div>
           <div class="forge-status" aria-live="polite">
             <span class="status-spark" aria-hidden="true"></span>
-            <span id="forgeStatus">Your idea stays here until you send it.</span>
+            <span id="forgeStatus">The story is waiting. Hover at the very top to begin.</span>
           </div>
 
           <div class="camera-readout" aria-hidden="true">
-            <span>CAMERA</span><span id="cameraAngle">000°</span>
+            <span>CAMERA ORBIT</span><span id="cameraAngle">000°</span>
             <span class="camera-rule"><i id="cameraProgress"></i></span>
             <span>180°</span>
           </div>
           <div class="scroll-invitation">
-            <span id="scrollHint">Move your cursor down or scroll to direct the scene</span>
+            <span id="scrollHint">Hover down slowly to direct the scene</span>
             <span class="scroll-arrow" aria-hidden="true">↓</span>
           </div>
 
           <aside id="finalCard" class="final-card" aria-hidden="true">
-            <p class="scene-kicker">THE IDEA HAS A BODY NOW</p>
-            <h2>What will he become<br>in your story?</h2>
-            <p>Your prompt can grow into a world, a cast, and a story all its own.</p>
+            <p class="scene-kicker">THE CAMERA FINDS THE WILD</p>
+            <h2>His story faces<br>the horizon.</h2>
+            <p>The southern African wild opens beyond him.</p>
             <a id="continueLink" class="continue-link" href="studio.html?mode=quick">
               Continue in Quick Create <span aria-hidden="true">↗</span>
             </a>
@@ -112,7 +117,7 @@
 
     <footer class="home-footer">
       <span>PEAK ANIME WORLDS</span>
-      <span>A pixel-art concept inspired by Zulu warrior forms and a dreamlike southern African grassland.</span>
+      <span>An anime-inspired scene drawing on Zulu warrior forms and the open southern African wild.</span>
       <a href="studio.html">Enter the Story Studio ↗</a>
     </footer>
   </main>
